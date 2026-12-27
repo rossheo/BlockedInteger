@@ -57,6 +57,7 @@ BlockedInteger set = BlockedIntegers.EncodeSet(ids);      // 정렬하고 중복
 
 // 검증과 디코딩을 한 번에 (신뢰할 수 없는 데이터)
 bool ok = BlockedIntegers.TryDecode(received, maxValues: 5000, out IReadOnlyList<long> decoded);
+bool okBytes = BlockedIntegers.TryDecode(bytes, maxValues: 5000, out decoded);   // 직렬화된 바이트를 바로 디코딩
 
 // 디코딩 (신뢰할 수 있는 데이터)
 IReadOnlyList<long> all = BlockedIntegers.Decode(list);
@@ -77,6 +78,7 @@ BlockedIntegers.CompressionStatistics stats = BlockedIntegers.GetCompressionStat
 
 - 첫 오류에서 즉시 중단하고 `false`를 반환합니다.
 - 메시지에 필드가 없으면(`null`) 빈 목록으로 처리합니다.
+- 직렬화된 바이트(`byte[]`, `ReadOnlySpan<byte>`, `ByteString.Span`)도 바로 받습니다. 바이트가 손상되어 메시지로 읽을 수 없으면 예외 없이 `false`를 반환합니다.
 - 형식과 개수만 검증합니다. 정렬 여부나 중복은 검증하지 않으므로 필요하면 직접 확인하세요.
 
 ## 내 메시지에 필드로 넣기

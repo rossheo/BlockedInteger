@@ -1,3 +1,7 @@
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using Google.Protobuf;
+
 namespace Blocked.Integers;
 
 using Block = BlockedInteger.Types.Block;
@@ -144,11 +148,41 @@ public static partial class BlockedIntegers
     }
 
     /// <summary>
+    /// 직렬화된 <see cref="BlockedInteger"/> 메시지를 읽어 검증하고 디코딩합니다. 바이트가 손상되어 메시지로 읽을 수 없어도
+    /// 예외를 던지지 않고 <c>false</c>를 반환합니다.
+    /// </summary>
+    /// <param name="data">수신한 바이트. 비어 있으면 빈 목록으로 처리합니다. <c>ByteString</c>은 <c>Span</c> 속성으로 전달하세요.</param>
+    /// <param name="maxValues">허용할 최대 값 개수(1 이상)</param>
+    /// <param name="values">디코딩된 값. 유효하지 않으면 빈 목록입니다.</param>
+    /// <remarks>
+    /// 검증 기준은 <see cref="TryDecode(BlockedInteger, int, out IReadOnlyList{long})"/>와 같습니다.
+    /// </remarks>
+    /// <returns>유효하면 true</returns>
+    /// <exception cref="ArgumentOutOfRangeException">maxValues가 1 미만인 경우</exception>
+    // null 리터럴은 두 오버로드에 모두 맞으므로, 우선순위를 낮춰 기존처럼 메시지를 받는 쪽이 선택되게 한다.
+    [OverloadResolutionPriority(-1)]
+    public static bool TryDecode(ReadOnlySpan<byte> data, int maxValues, out IReadOnlyList<long> values)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxValues);
+        BlockedInteger proto;
+        try
+        {
+            proto = BlockedInteger.Parser.ParseFrom(data);
+        }
+        catch (InvalidProtocolBufferException)
+        {
+            values = [];
+            return false;
+        }
+        return TryDecode(proto, maxValues, out values);
+    }
+
+    /// <summary>
     /// 인코딩된 정수 목록을 디코딩합니다.
     /// </summary>
     /// <remarks>
     /// 신뢰할 수 있는 데이터에만 사용하세요. 블록의 유효성을 검증하지 않습니다.
-    /// 네트워크로 받은 데이터처럼 신뢰할 수 없는 입력은 <see cref="TryDecode"/>로 디코딩하세요.
+    /// 네트워크로 받은 데이터처럼 신뢰할 수 없는 입력은 <see cref="TryDecode(BlockedInteger, int, out IReadOnlyList{long})"/>로 디코딩하세요.
     /// </remarks>
     /// <returns>디코딩된 값 목록</returns>
     /// <exception cref="ArgumentNullException">proto가 null인 경우</exception>
@@ -287,16 +321,33 @@ public static partial class BlockedIntegers
         int pageSize)
     {
         List<long> page = new(Math.Min(pageSize, MaxBlockValues));
+        List<long> decoded = [];
 
         foreach (Block block in proto.Blocks)
         {
             int blockValueCount = Decoders.GetBlockValueCount(block);
             int offset = 0;
 
+            // 이전 값에 차이를 더해 가는 블록은 중간부터 디코딩할 수 없다. 여러 페이지에 걸치면 페이지마다 처음부터
+            // 다시 계산하지 않도록 한 번에 디코딩해 두고 나눠 담는다.
+            bool decodeOnce = blockValueCount > pageSize - page.Count && Decoders.IsSequential(block);
+            if (decodeOnce)
+            {
+                decoded.Clear();
+                Decoders.DecodeBlock(block, decoded);
+            }
+
             while (offset < blockValueCount)
             {
                 int take = Math.Min(pageSize - page.Count, blockValueCount - offset);
-                Decoders.DecodeBlockPage(block, offset, offset + take, page);
+                if (decodeOnce)
+                {
+                    page.AddRange(CollectionsMarshal.AsSpan(decoded).Slice(offset, take));
+                }
+                else
+                {
+                    Decoders.DecodeBlockPage(block, offset, offset + take, page);
+                }
                 offset += take;
 
                 if (page.Count == pageSize)

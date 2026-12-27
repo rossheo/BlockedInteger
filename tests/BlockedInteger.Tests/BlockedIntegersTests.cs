@@ -2,6 +2,8 @@ using TUnit.Assertions.Enums;
 
 namespace Blocked.Integers.Tests;
 
+using Block = BlockedInteger.Types.Block;
+
 public class BlockedIntegersTests
 {
     private static async Task<BlockedIntegers.CompressionStatistics>
@@ -2458,6 +2460,38 @@ public class BlockedIntegersTests
         await Assert.That(pages[0]).IsEquivalentTo(new long[] { 1, 2, 3 }, CollectionOrdering.Matching);
         await Assert.That(pages[1]).IsEquivalentTo(new long[] { 4, 5, 6 }, CollectionOrdering.Matching);
         await Assert.That(pages[2]).IsEquivalentTo(new long[] { 7 }, CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task DecodePages_MatchDecode_WhenBlocksSpanManyPages()
+    {
+        // 여덟 종류의 블록이 짧은 것과 긴 것으로 섞여, 페이지 경계가 블록의 앞 · 중간 · 끝에 모두 걸린다.
+        var random = new Random(960);
+        BlockedInteger proto = new();
+        for (int round = 0; round < 4; ++round)
+        {
+            int count = round % 2 == 0 ? 300 : 3;
+            ulong[] diffs = [.. Enumerable.Range(0, count).Select(_ => (ulong)random.Next(0, 5000))];
+            long[] signed = [.. Enumerable.Range(0, count).Select(_ => (long)random.Next(-60, 60))];
+            proto.Blocks.Add(new Block { Ascending = new() { First = -50, Diffs = { diffs } } });
+            proto.Blocks.Add(new Block { Constant = new() { Value = 7, Count = count } });
+            proto.Blocks.Add(new Block { Descending = new() { First = 50, Diffs = { diffs } } });
+            proto.Blocks.Add(new Block { AscendingBitmap = new() { First = 9, Bits = 0b1011_0110UL } });
+            proto.Blocks.Add(new Block { DeltaOfDelta = new() { First = 5, FirstDelta = 3, DeltaOfDeltas = { signed } } });
+            proto.Blocks.Add(new Block { Arithmetic = new() { First = 1, Step = -4, Count = count } });
+            proto.Blocks.Add(new Block { DescendingBitmap = new() { First = 9, Bits = 0b1011_0110UL } });
+            proto.Blocks.Add(new Block { Delta = new() { Reference = 100, Deltas = { signed } } });
+        }
+        long[] all = [.. BlockedIntegers.Decode(proto)];
+
+        List<int> different = [];
+        foreach (int pageSize in (int[])[1, 2, 7, 64, 299, 300, 301, 302, 1000, all.Length, all.Length + 1])
+        {
+            long[][] pages = [.. BlockedIntegers.DecodePages(proto, pageSize).Select(static page => page.ToArray())];
+            long[][] expected = [.. all.Chunk(pageSize)];
+            if (pages.Length != expected.Length || !pages.Zip(expected).All(static p => p.First.SequenceEqual(p.Second))) different.Add(pageSize);
+        }
+        await Assert.That(different).IsEmpty();
     }
 
     [Test]

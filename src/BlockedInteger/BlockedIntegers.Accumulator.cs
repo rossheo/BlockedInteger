@@ -169,8 +169,9 @@ public static partial class BlockedIntegers
             if (!TryAdd(value))
             {
                 Flush(proto);
-                bool added = TryAdd(value);
-                Debug.Assert(added, "TryAdd failed after flush — logic invariant violated.");
+                // 빈 버퍼에는 항상 추가할 수 있다. 실패를 무시하면 값이 빠진 채 인코딩되므로 Release에서도 확인한다.
+                if (!TryAdd(value))
+                    throw new UnreachableException("버퍼를 비운 뒤에도 값을 추가하지 못함");
             }
 
             // Suffix 분리: 누적 구간에 등차/동일값 run이 형성되면,
@@ -274,9 +275,9 @@ public static partial class BlockedIntegers
             Reset();
             foreach (long value in suffix)
             {
-                bool added = TryAdd(value);
-                Debug.Assert(added, "ReFeed invariant violated: suffix는 원본 버퍼의 부분집합이므로" +
-                    " TryAdd가 반드시 성공해야 함");
+                // 실패를 무시하면 값이 빠진 채 인코딩되므로 Release에서도 확인한다.
+                if (!TryAdd(value))
+                    throw new UnreachableException("이미 버퍼에 있던 값을 다시 추가하지 못함");
             }
         }
 

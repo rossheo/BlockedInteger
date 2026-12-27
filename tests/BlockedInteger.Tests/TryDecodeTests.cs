@@ -1,3 +1,4 @@
+using Google.Protobuf;
 using TUnit.Assertions.Enums;
 
 namespace Blocked.Integers.Tests;
@@ -31,6 +32,42 @@ public class TryDecodeTests
     public async Task ALimitBelowOne_Throws_EvenWithoutAField(int limit)
     {
         await Assert.That(() => BlockedIntegers.TryDecode(null, limit, out _)).Throws<ArgumentOutOfRangeException>();
+    }
+
+    [Test]
+    public async Task Bytes_AreDecodedWithTheSameLimit()
+    {
+        long[] numbers = [.. Enumerable.Range(1, 500).Select(static i => (long)i * i)];
+        ByteString bytes = BlockedIntegers.EncodeSet(numbers).ToByteString();
+
+        await Assert.That(BlockedIntegers.TryDecode(bytes.Span, 500, out var values)).IsTrue();
+        await Assert.That(values).IsEquivalentTo(numbers, CollectionOrdering.Matching);
+        await Assert.That(BlockedIntegers.TryDecode(bytes.ToByteArray(), 499, out values)).IsFalse();
+        await Assert.That(values).IsEmpty();
+        await Assert.That(BlockedIntegers.TryDecode(ReadOnlySpan<byte>.Empty, 1, out values)).IsTrue();
+        await Assert.That(values).IsEmpty();
+        await Assert.That(() => BlockedIntegers.TryDecode(ReadOnlySpan<byte>.Empty, 0, out _)).Throws<ArgumentOutOfRangeException>();
+    }
+
+    /// <summary>어디에서 잘리거나 어떤 바이트가 들어와도 예외가 아니라 false여야 한다.</summary>
+    [Test]
+    public async Task DamagedBytes_AreRefused_WithoutAnException()
+    {
+        byte[] whole = BlockedIntegers.EncodeSet([1, 5, 900, 70_000]).ToByteArray();
+        List<int> accepted = [];
+        for (int length = 1; length < whole.Length; length++)
+        {
+            if (BlockedIntegers.TryDecode(whole.AsSpan(0, length), 100, out var values) || values.Count != 0) accepted.Add(length);
+        }
+        await Assert.That(accepted).IsEmpty();
+
+        var random = new Random(959);
+        for (int round = 0; round < 5_000; round++)
+        {
+            byte[] noise = new byte[random.Next(1, 40)];
+            random.NextBytes(noise);
+            BlockedIntegers.TryDecode(noise, 100, out _);
+        }
     }
 
     [Test]

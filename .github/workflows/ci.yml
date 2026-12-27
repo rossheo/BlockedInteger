@@ -23,3 +23,4 @@ jobs:
           dotnet-version: 10.0.x
       - run: dotnet build -c Release -warnaserror
       - run: dotnet test -c Release --no-build
+      - run: dotnet test -c Debug   # Debug.Assert로 확인하는 인코더의 불변 조건은 Debug 빌드에서만 검사된다.

@@ -54,6 +54,13 @@ public static partial class BlockedIntegers
             }
         }
 
+        // 중간 값을 구하려면 앞의 값을 모두 계산해야 하는 블록인지 여부. 비트맵도 해당하지만 값이 64개 이하라 제외한다.
+        // 값의 개수가 실제로 받은 데이터의 길이로 정해지는 블록뿐이므로, 통째로 디코딩해도 메모리가 부풀지 않는다.
+        public static bool IsSequential(Block block) => block.BlockOneofCase is
+            Block.BlockOneofOneofCase.Ascending
+            or Block.BlockOneofOneofCase.Descending
+            or Block.BlockOneofOneofCase.DeltaOfDelta;
+
         // 블록 전체는 [0, count) 구간을 디코딩하는 것과 같으므로 DecodeBlockPage를 그대로 사용한다.
         public static void DecodeBlock(Block block, List<long> output) =>
             DecodeBlockPage(block, 0, GetBlockValueCount(block), output);
