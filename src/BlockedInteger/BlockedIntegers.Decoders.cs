@@ -54,8 +54,7 @@ public static partial class BlockedIntegers
             }
         }
 
-        // 전체 블록 디코딩은 [0, count) 페이지 디코딩의 특수 경우로 위임한다.
-        // 페이지 디코더가 동일한 SetCount + Span 기법을 사용하므로 성능 손실 없이 중복 구현을 없앤다.
+        // 블록 전체는 [0, count) 구간을 디코딩하는 것과 같으므로 DecodeBlockPage를 그대로 사용한다.
         public static void DecodeBlock(Block block, List<long> output) =>
             DecodeBlockPage(block, 0, GetBlockValueCount(block), output);
 
@@ -101,7 +100,7 @@ public static partial class BlockedIntegers
                     break;
 
                 default:
-                    throw new InvalidOperationException($"알 수 없는 블록 타입: {block.BlockOneofCase}");
+                    throw new InvalidOperationException($"알 수 없는 블록 종류: {block.BlockOneofCase}");
             }
         }
 

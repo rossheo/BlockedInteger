@@ -37,18 +37,17 @@ public static partial class BlockedIntegers
                     ValidateDeltaBlock(block.Delta, blockIndex, errors);
                     break;
                 case Block.BlockOneofOneofCase.None:
-                    errors.Add($"Block[{blockIndex}]: 블록 타입이 설정되지 않음");
+                    errors.Add($"Block[{blockIndex}]: 블록 종류가 설정되지 않음");
                     break;
                 default:
-                    errors.Add($"Block[{blockIndex}]: 알 수 없는 블록 타입 {block.BlockOneofCase}");
+                    errors.Add($"Block[{blockIndex}]: 알 수 없는 블록 종류 {block.BlockOneofCase}");
                     break;
             }
         }
 
         // Ascending/DescendingBitmapBlock의 공통 검증 로직.
-        // BitmapBlockMinCount(8)는 encoder의 블록 선택 휴리스틱일 뿐 디코딩 가능성과 무관하므로
-        // 검증하지 않는다 (Constant/Arithmetic의 Count 1~2 허용과 동일한 정책).
-        // 범위(BitmapBlockRange)는 포맷 스펙이므로 강제한다.
+        // BitmapBlockMinCount(8)는 인코더가 블록을 선택하는 기준일 뿐이고 8개 미만도 디코딩할 수 있으므로
+        // 검증하지 않는다. 범위(BitmapBlockRange)는 형식에 정해진 상한이므로 검증한다.
         // ascending: 디코딩 값이 first + offset, descending: first - offset (offset = 1..rangeSpan)
         private static void ValidateBitmapBlockCore(ulong bits, long first, bool ascending,
             int blockIndex, string label, List<string> errors)
@@ -66,7 +65,7 @@ public static partial class BlockedIntegers
                         $" (현재: {rangeSpan})");
                 }
                 // first ± rangeSpan이 long 범위를 벗어나면 디코딩 값이 wrap된다.
-                // encoder는 실존하는 long 값에서만 블록을 만들므로 이 상태를 생성할 수 없다.
+                // 인코더는 실제 long 값으로만 블록을 만들므로 이런 블록을 생성하지 않는다.
                 else if (ascending
                     ? first > long.MaxValue - rangeSpan
                     : first < long.MinValue + rangeSpan)
@@ -84,7 +83,7 @@ public static partial class BlockedIntegers
             int totalCount = diffsCount + 1;
             if (totalCount > MaxBlockValues)
             {
-                errors.Add($"Block[{blockIndex}] ({label}): 최대 {MaxBlockValues}개 값 허용" +
+                errors.Add($"Block[{blockIndex}] ({label}): 값은 {MaxBlockValues}개 이하여야 함" +
                     $" (현재: {totalCount})");
             }
         }
@@ -92,9 +91,8 @@ public static partial class BlockedIntegers
         private static void ValidateConstantBlock(Block.Types.ConstantBlock block,
             int blockIndex, List<string> errors)
         {
-            // validator는 encoder가 생성하는 것보다 넓은 집합을 수용한다.
-            // encoder는 Constant를 RepeatableBlockMinCount(3) 이상에서만 emit하지만,
-            // Count 1~2짜리 블록도 디코딩 가능하므로 외부 도구가 만든 proto를 받아들이기 위해 허용한다.
+            // 인코더는 값이 3개 이상일 때만 Constant 블록을 만들지만, 1~2개인 블록도 디코딩할 수 있으므로
+            // 다른 구현이 만든 데이터를 위해 허용한다.
             if (block.Count < 1)
             {
                 errors.Add($"Block[{blockIndex}] (Constant): Count는 1 이상이어야 함 (현재: {block.Count})");
@@ -110,9 +108,8 @@ public static partial class BlockedIntegers
         private static void ValidateArithmeticBlock(Block.Types.ArithmeticBlock block,
             int blockIndex, List<string> errors)
         {
-            // validator는 encoder가 생성하는 것보다 넓은 집합을 수용한다.
-            // encoder는 Arithmetic을 RepeatableBlockMinCount(3) 이상에서만 emit하지만,
-            // Count 1~2짜리 블록도 디코딩 가능하므로 외부 도구가 만든 proto를 받아들이기 위해 허용한다.
+            // 인코더는 값이 3개 이상일 때만 Arithmetic 블록을 만들지만, 1~2개인 블록도 디코딩할 수 있으므로
+            // 다른 구현이 만든 데이터를 위해 허용한다.
             if (block.Count < 1)
             {
                 errors.Add($"Block[{blockIndex}] (Arithmetic): Count는 1 이상이어야 함 (현재: {block.Count})");
@@ -155,23 +152,20 @@ public static partial class BlockedIntegers
         private static void ValidateDeltaOfDeltaBlock(Block.Types.DeltaOfDeltaBlock block,
             int blockIndex, List<string> errors)
         {
-            // DeltaOfDeltas가 비어 있으면 first + firstDelta 두 값(count 2)을 표현한다.
-            // encoder는 count ≥ 3에서만 emit하지만 count 2도 디코딩 가능하므로
-            // 외부 도구가 만든 proto를 받아들이기 위해 허용한다.
+            // DeltaOfDeltas가 비어 있으면 값이 2개(first, first + first_delta)인 블록이다. 인코더는 3개 이상일 때만
+            // 만들지만, 디코딩할 수 있으므로 다른 구현이 만든 데이터를 위해 허용한다.
             int totalCount = block.DeltaOfDeltas.Count + 2;
             if (totalCount > MaxBlockValues)
             {
-                errors.Add($"Block[{blockIndex}] (DeltaOfDelta): 총 값 개수는 {MaxBlockValues} 이하여야 함" +
+                errors.Add($"Block[{blockIndex}] (DeltaOfDelta): 값은 {MaxBlockValues}개 이하여야 함" +
                     $" (현재: {totalCount})");
             }
 
-            // DeltaOfDeltaBlockMax(8191)는 proto 스펙 상한이며,
-            // encoder는 DeltaOfDeltaSelectThreshold(63)까지 생성.
-            // 64~8191 구간은 외부 도구가 생성한 proto를 수용하기 위해 validator에서 허용됨.
+            // 형식에 정해진 상한은 DeltaOfDeltaBlockMax(8191)이다. 인코더는 63까지만 만들지만,
+            // 64~8191도 다른 구현이 만든 데이터를 위해 허용한다.
             foreach (long dod in block.DeltaOfDeltas)
             {
-                // dod == long.MinValue일 때 -dod는 long으로 표현 불가(wrap하면 다시 MinValue).
-                // ComputeProspectiveMaxAbsDod와 동일하게 ulong 캐스트로 2^63까지 정확히 표현한다.
+                // long.MinValue의 절댓값은 long으로 표현할 수 없으므로 ulong으로 변환해 비교한다.
                 ulong absDod = unchecked(dod >= 0 ? (ulong)dod : (ulong)(-dod));
                 if (absDod > (ulong)DeltaOfDeltaBlockMax)
                 {

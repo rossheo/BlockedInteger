@@ -174,7 +174,7 @@ public static partial class BlockedIntegers
             }
 
             // Suffix 분리: 누적 구간에 등차/동일값 run이 형성되면,
-            // run이 임계 길이에 도달한 시점에 head를 먼저 emit하고 run을 새 버퍼로 옮긴다.
+            // run이 임계 길이에 도달한 시점에 head를 먼저 추가하고 run을 새 버퍼로 옮긴다.
             // run은 새 버퍼에서 Constant/Arithmetic 후보로 자연스럽게 이어진다.
             // 임계: 비단조 구간은 PrefixSplitMinCount(5). 단조 구간은 run을 분리하지 않아도
             // diff당 1~2바이트로 인코딩되므로 MonotonicRunSplitMinCount(16)부터 이득이다.
@@ -191,7 +191,7 @@ public static partial class BlockedIntegers
         }
 
         // buffer를 head와 trailing run으로 나눈다. head는 Flush와 동일한 prefix-split
-        // 경로로 emit하여 head 내부의 Constant/Arithmetic prefix(예: 직전 plateau)도
+        // 경로로 추가하여 head 내부의 Constant/Arithmetic prefix(예: 직전 plateau)도
         // 같은 기준으로 분리되게 하고, run은 복사 후 ReFeed하여 새 버퍼에서
         // Constant/Arithmetic 후보로 잇는다.
         // _flags/_min/_max/_maxAbsDod는 run을 포함한 전체 버퍼 기준의 보수적 근사지만
@@ -222,7 +222,7 @@ public static partial class BlockedIntegers
         public void Flush(BlockedInteger proto)
         {
             // Prefix split 후 suffix를 재분석해야 할 수 있으므로 루프로 처리.
-            // 매 반복은 prefix를 emit하거나 전체 버퍼를 emit하고 종료.
+            // 매 반복은 prefix를 emit하거나 전체 버퍼를 추가하고 종료.
             while (_bufferCount > 0)
             {
                 ReadOnlySpan<long> bufferSpan = new(_buffer, 0, _bufferCount);
@@ -322,7 +322,7 @@ public static partial class BlockedIntegers
             {
                 // SplitTrailingRun의 head는 1~2개까지 짧아질 수 있고, 이때 flags는
                 // 전체 버퍼 기준이라 위의 단조 분기에 걸리지 않는다. 1~2개 값은 그 자체로
-                // 항상 단조이므로 Ascending/Descending으로 emit한다. Delta로 보내면
+                // 항상 단조이므로 Ascending/Descending으로 추가한다. Delta로 보내면
                 // 극값 wrap aliasing 케이스에서 range > 8191인 블록이 만들어져
                 // TryValidate가 실패할 수 있고, 정상 케이스에서도 Asc/Desc 쪽이 더 작다.
                 proto.Blocks.Add(bufferSpan.Length == 2 && bufferSpan[0] > bufferSpan[1]

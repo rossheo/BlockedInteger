@@ -187,13 +187,13 @@ public class BlockedIntegersTests
     public async Task DeltaOfDeltaBlock_NarrowRangePreferred()
     {
         // range=17, 비정렬, 20개 값
-        // max|dod| ≤ 31이고 count ≥ 6이면 DeltaOfDeltaBlock 선택 (DeltaBlock보다 효율적)
+        // max|dod| ≤ 63이고 값이 3개 이상이면 DeltaOfDeltaBlock 선택 (DeltaBlock보다 효율적)
         long[] input = [10, 5, 15, 3, 7, 12, 1, 14, 8, 17, 4, 11, 6, 13, 2, 16, 9, 0, 10, 5];
         var proto = BlockedIntegers.Encode(input);
 
         await PrintCompressionStatistics(proto);
 
-        // max|dod| ≤ 31이므로 DeltaOfDeltaBlock 선택
+        // max|dod| ≤ 63이므로 DeltaOfDeltaBlock 선택
         await Assert.That(proto.Blocks[0].BlockOneofCase)
             .IsEqualTo(BlockedInteger.Types.Block.BlockOneofOneofCase.DeltaOfDelta);
     }
@@ -224,7 +224,7 @@ public class BlockedIntegersTests
 
         await PrintCompressionStatistics(proto);
 
-        // Round-trip 정확성 보장
+        // 인코딩 후 디코딩한 결과가 원본과 같아야 한다
         await Assert.That(result).IsEquivalentTo(new List<long> { 0, 20000, 5 }, CollectionOrdering.Matching);
         // 반드시 2개 블록으로 분할 (range > 8191이므로)
         await Assert.That(proto.Blocks.Count).IsEqualTo(2);
@@ -241,7 +241,7 @@ public class BlockedIntegersTests
 
         await PrintCompressionStatistics(proto);
 
-        // Round-trip 정확성 보장
+        // 인코딩 후 디코딩한 결과가 원본과 같아야 한다
         await Assert.That(result).IsEquivalentTo(input.ToList(), CollectionOrdering.Matching);
         // 반드시 2개 블록으로 분할 (단조성 깨짐 + range > 8191)
         await Assert.That(proto.Blocks.Count).IsGreaterThanOrEqualTo(2);
@@ -258,7 +258,7 @@ public class BlockedIntegersTests
 
         await PrintCompressionStatistics(proto);
 
-        // Round-trip 정확성 보장
+        // 인코딩 후 디코딩한 결과가 원본과 같아야 한다
         await Assert.That(result).IsEquivalentTo(input.ToList(), CollectionOrdering.Matching);
         // 단조성이 깨지므로 최소 2개 블록
         await Assert.That(proto.Blocks.Count).IsGreaterThanOrEqualTo(2);
@@ -274,7 +274,7 @@ public class BlockedIntegersTests
 
         await PrintCompressionStatistics(proto);
 
-        // Round-trip 정확성 보장
+        // 인코딩 후 디코딩한 결과가 원본과 같아야 한다
         await Assert.That(result).IsEquivalentTo(input.ToList(), CollectionOrdering.Matching);
 
         // 3개 블록으로 분할: Arithmetic(3)
@@ -719,7 +719,7 @@ public class BlockedIntegersTests
     [Test]
     public async Task MixedBlocks_MultipleArithmeticTypes()
     {
-        // README 복합 블록 예시: 블록당 최대값(8192)으로 인한 자동 분할
+        // 블록당 최대 개수(8192)를 넘으면 자동으로 분할된다
         // 첫 번째: ArithmeticBlock (0, 1, 2, ..., 8191) - 8192개 값
         // 두 번째: ArithmeticBlock (0, 2, 4, ..., 50) - 26개 값
         long[] input = new long[8192 + 26];
@@ -731,7 +731,7 @@ public class BlockedIntegersTests
 
         await PrintCompressionStatistics(proto);
 
-        // Round-trip 정확성 보장
+        // 인코딩 후 디코딩한 결과가 원본과 같아야 한다
         await Assert.That(result).IsEquivalentTo(input.ToList(), CollectionOrdering.Matching);
 
         // 2개 블록으로 분할되어야 함 (블록당 최대 8192개 제한)
@@ -858,7 +858,7 @@ public class BlockedIntegersTests
     [Test]
     public async Task AscBitmapBlock_ArithmeticPriority()
     {
-        // 등차수열(step=1)은 strictly ascending + range≤63 + count≥10이어도 ArithmeticBlock 우선
+        // 등차수열(step=1)은 strictly ascending + range≤63 + count≥8이어도 ArithmeticBlock 우선
         long[] input = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
         var proto = BlockedIntegers.Encode(input);
 
@@ -1045,7 +1045,7 @@ public class BlockedIntegersTests
     public async Task DeltaOfDeltaBlock_NearlyArithmetic_IsSelected()
     {
         // nearly-arithmetic 비단조 시퀀스: deltas=[10,-11,10,-11,10,-11], dods=[-21,21,-21,21,-21]
-        // max|dod|=21 ≤ 31, count=7 ≥ 6, !ascending && !descending → DeltaOfDeltaBlock 선택
+        // max|dod|=21 ≤ 63, count=7 ≥ 3, 오름차순도 내림차순도 아님 → DeltaOfDeltaBlock 선택
         long[] input = [1000, 1010, 999, 1009, 998, 1008, 997];
         var proto = BlockedIntegers.Encode(input);
 
@@ -1087,7 +1087,7 @@ public class BlockedIntegersTests
     {
         // first_delta < 0인 시퀀스: [100, 90, 100, 90, 100, 90, 100]
         // deltas: -10, 10, -10, 10, -10, 10
-        // dods: 20, -20, 20, -20, 20 → max|dod| = 20 ≤ 31
+        // dods: 20, -20, 20, -20, 20 → max|dod| = 20 ≤ 63
         long[] input = [100, 90, 100, 90, 100, 90, 100];
         var proto = BlockedIntegers.Encode(input);
         var result = BlockedIntegers.Decode(proto);
@@ -1130,7 +1130,7 @@ public class BlockedIntegersTests
     [Test]
     public async Task DeltaOfDeltaBlock_DodAtThreshold_IsSelected()
     {
-        // max|dod| = 63 (새로운 경계값, varint 1바이트 범위) ≤ DeltaOfDeltaSelectThreshold(63) → DeltaOfDeltaBlock 선택
+        // max|dod| = 63 (varint 1바이트로 표현되는 최댓값) ≤ DeltaOfDeltaSelectThreshold(63) → DeltaOfDeltaBlock 선택
         // [0, 30, 29, 59, 58, 120, 119]
         // deltas: 30, -1, 30, -1, 62, -1
         // dods: -31, 31, -31, 63, -63 → max|dod| = 63 ✓
@@ -1311,7 +1311,7 @@ public class BlockedIntegersTests
     [Test]
     public async Task TryValidate_ValidProto_ReturnsTrue()
     {
-        // 유효한 프로토 → validation 성공
+        // 유효한 데이터 → 검증 성공
         var proto = BlockedIntegers.Encode([1, 2, 3, 4, 5]);
         bool isValid = BlockedIntegers.TryValidate(proto, out var errors);
         await Assert.That(isValid).IsTrue();
@@ -1321,7 +1321,7 @@ public class BlockedIntegersTests
     [Test]
     public async Task TryValidate_EmptyProto_ReturnsTrue()
     {
-        // 빈 프로토 → 유효
+        // 빈 데이터 → 유효
         BlockedInteger proto = new();
         bool isValid = BlockedIntegers.TryValidate(proto, out var errors);
         await Assert.That(isValid).IsTrue();
@@ -1391,8 +1391,7 @@ public class BlockedIntegersTests
     [Test]
     public async Task TryValidate_AscendingBitmapBlock_BelowEncoderMinCount_Valid()
     {
-        // count < 8은 encoder의 블록 선택 휴리스틱일 뿐 디코딩 가능하므로 valid
-        // (외부 도구가 만든 proto 수용 정책)
+        // 값이 8개 미만이면 인코더는 이 블록을 선택하지 않지만, 디코딩할 수 있으므로 유효하다
         BlockedInteger proto = new()
         {
             Blocks =
@@ -1420,7 +1419,7 @@ public class BlockedIntegersTests
     public async Task TryValidate_InvalidAscendingBitmapBlock_RangeTooLarge()
     {
         // AscendingBitmapBlock with range > 63 (invalid)
-        // 최소 10개 값을 충족하면서 범위를 64로 설정
+        // 범위가 64인 블록
         ulong bits = 0;
         // bit 0,1,2,...,8과 bit 63 설정 → count=10+1(first)=11, range=64 > 63 ✗
         for (int i = 0; i < 9; i++) bits |= 1UL << i;
@@ -1596,7 +1595,7 @@ public class BlockedIntegersTests
     public async Task TryValidate_DeltaOfDeltaBlock_EmptyDeltaOfDeltas_Valid()
     {
         // DeltaOfDeltas가 비어 있어도 first + firstDelta 두 값으로 디코딩 가능하므로 valid
-        // (외부 도구가 만든 proto 수용 정책; encoder는 count ≥ 3에서만 emit)
+        // (인코더는 값이 3개 이상일 때만 이 블록을 만든다)
         BlockedInteger proto = new()
         {
             Blocks =
@@ -1736,7 +1735,7 @@ public class BlockedIntegersTests
     [Test]
     public async Task TryValidate_UnsetBlockType()
     {
-        // 블록 타입이 설정되지 않은 상태
+        // 블록 종류가 설정되지 않은 상태
         BlockedInteger proto = new()
         {
             Blocks =
@@ -1756,7 +1755,7 @@ public class BlockedIntegersTests
     [Test]
     public async Task CompressionStatistics_EmptyProto()
     {
-        // 빈 프로토 → 0개 값
+        // 빈 데이터 → 0개 값
         BlockedInteger proto = new();
         var stats = await PrintCompressionStatistics(proto);
 
@@ -2155,7 +2154,7 @@ public class BlockedIntegersTests
     public async Task CompressionStatistics_AscendingBlock()
     {
         // AscendingBlock (Bitmap이 아닌 일반 Ascending) 통계
-        // Ascending: 단조증가하지만 등차수열 아님, count < 10
+        // Ascending: 단조증가하지만 등차수열 아님, count < 8
         long[] input = [0, 1, 3, 6];
         var proto = BlockedIntegers.Encode(input);
 
@@ -2170,7 +2169,7 @@ public class BlockedIntegersTests
     public async Task CompressionStatistics_DescendingBlock()
     {
         // DescendingBlock (Bitmap이 아닌 일반 Descending) 통계
-        // Descending: 단조감소하지만 등차수열 아님, count < 10
+        // Descending: 단조감소하지만 등차수열 아님, count < 8
         long[] input = [100, 95, 85, 70];
         var proto = BlockedIntegers.Encode(input);
 
@@ -2272,7 +2271,7 @@ public class BlockedIntegersTests
     [Test]
     public async Task GetPageCount_EmptyProto()
     {
-        // 빈 프로토 (0개 값)
+        // 빈 데이터 (0개 값)
         var proto = BlockedIntegers.Encode([]);
 
         long pageCount = BlockedIntegers.GetPageCount(proto, 5);
@@ -2599,21 +2598,18 @@ public class BlockedIntegersTests
     [Test]
     public async Task TryValidateWithCap_RejectsAmplificationBombs_ThatPerBlockChecksAlone_WouldPass()
     {
-        // 블록별 검증만 통과하는 증폭 폭탄: 블록당 wire 비용 ~10바이트로 8,192개
-        // 값을 선언하는 Constant 블록을 다수 담으면, 작은 페이로드가 검증을
-        // 통과한 채 수백만 개 값 디코딩(수십 MB 할당)으로 부풀 수 있다. 총 개수
-        // 상한 오버로드는 이를 거부해야 한다.
+        // 약 10바이트짜리 Constant 블록 하나가 8,192개의 값으로 확장되므로, 이런 블록을 많이 넣으면 작은 메시지가
+        // 수백만 개의 값이 된다. 블록은 모두 유효하므로 전체 개수의 상한으로 거부해야 한다.
         var bomb = BuildConstantProto(1_000, 8_192);
 
-        // 전체 상한을 지정하지 않는 오버로드는 통과한다 - 이 사실이 곧
-        // 상한 오버로드가 필요한 이유다.
+        // 상한을 지정하지 않으면 통과한다. 신뢰할 수 없는 입력에 상한이 필요한 이유다.
         await Assert.That(BlockedIntegers.TryValidate(bomb, out _)).IsTrue();
 
         bool capped = BlockedIntegers.TryValidate(bomb, maxValues: 100_000, out var cappedErrors);
         await Assert.That(capped).IsFalse();
         await Assert.That(cappedErrors.Any(e => e.Contains("허용 상한"))).IsTrue();
 
-        // 정직한 인코딩 결과는 자신의 실제 개수 이상의 상한을 항상 통과한다.
+        // 정상적으로 인코딩한 데이터는 실제 개수 이상의 상한에서 항상 통과한다.
         var honest = BlockedIntegers.Encode(Enumerable.Range(0, 500).Select(static i => (long)i).ToArray().AsSpan());
 
         await Assert.That(BlockedIntegers.TryValidate(honest, maxValues: 500, out _)).IsTrue();
