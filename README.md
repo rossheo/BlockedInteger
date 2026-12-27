@@ -26,15 +26,15 @@ Console.WriteLine(IntegerSamples.Measure(lists, orderMatters: false));
 
 목록 2,000개씩을 재어 본 평균 바이트입니다.
 
-| 목록 | 묶지 않음 | `Encode` | `EncodeSet` | `SortedSetIntegers` |
-|---|---|---|---|---|
-| 이어진 번호 100개 | 200 | 11 | **11** | 23 |
-| 이어진 번호 300개에서 10% 빠짐 | 540 | 148 | **82** | 83 |
-| 번호 300개 가운데 절반 | 300 | 161 | **81** | 82 |
-| 1,000 가운데 30개 | 55 | 37 | **37** | 146 |
-| 10만 가운데 100개 | 283 | 198 | **198** | 314 |
-| 900만 가운데 200개 | 753 | 549 | **549** | 647 |
-| 1,000 가운데 5개 | **9** | 15 | 15 | 25 |
+| 목록 | 묶지 않음 | `Encode` | `EncodeSet` |
+|---|---|---|---|
+| 이어진 번호 100개 | 200 | 11 | **11** |
+| 이어진 번호 300개에서 10% 빠짐 | 540 | 148 | **82** |
+| 번호 300개 가운데 절반 | 300 | 161 | **81** |
+| 1,000 가운데 30개 | 55 | 37 | **37** |
+| 10만 가운데 100개 | 283 | 198 | **198** |
+| 900만 가운데 200개 | 753 | 549 | **549** |
+| 1,000 가운데 5개 | **9** | 15 | 15 |
 
 목록은 모두 오름차순입니다. 뒤섞인 번호는 `Encode`로 거의 줄지 않습니다.
 
@@ -109,28 +109,9 @@ BlockedIntegers.Encode([9000, 9001, 9002, -10001, -10006, -10009, 100, 100, 100]
 
 `EncodeSet`은 다릅니다. 목록 전체가 이미 있으므로 뒤에서부터 크기를 재어, 블록을 어디서 나눌지 거의 가장 짧게 고릅니다. 형식은 같아서 푸는 쪽은 차이를 모릅니다.
 
-## SortedSetIntegers
-
-정렬된 0 이상의 번호만 묶는 예전 형식입니다. **새로 쓰는 곳에는 `BlockedIntegers.EncodeSet`을 권합니다.** 거의 늘 더 짧고, 음수도 되며, 받은 것을 검사할 수 있습니다. 이 형식에는 검사가 없으므로 믿을 수 있는 것만 풉니다.
-
-```csharp
-SortedSetIntegers.Encode(sortedSet, out SortedSetInteger packed);   // SortedSet<long> · 정렬된 ReadOnlySpan<long>
-SortedSetIntegers.Decode(packed, out SortedSet<long> values);
-```
-
-### 청크 타입
-
-| 타입 | 선택 조건 | 저장 방식 |
-|---|---|---|
-| **BitmapChunk** | 인접 값 간격 < 64 | 시작값 + 증분 비트맵 (최대 8바이트) |
-| **IncrementChunk** | 인접 값 간격 < 2,000,000 | 시작값 + 절대 오프셋 리스트 |
-
-간격이 두 조건을 모두 초과하면 값마다 개별 `IncrementChunk`를 생성합니다.  
-`BitmapChunk`는 63개 값이 모두 채워지면 `Filled=true`로 비트맵을 생략합니다.
-
 ## 형식
 
-- 메시지는 [BlockedInteger.proto](src/SegmentedIntegers/Proto/BlockedInteger.proto)와 [SortedSetInteger.proto](src/SegmentedIntegers/Proto/SortedSetInteger.proto)에 있습니다.
+- 메시지는 [BlockedInteger.proto](src/SegmentedIntegers/Proto/BlockedInteger.proto)에 있습니다.
 - **같은 목록은 늘 같은 바이트가 됩니다.** 블록을 고르는 법을 바꾸면 바이트가 달라지지만, 예전에 묶은 것은 그대로 풀립니다.
 - 다른 언어로 푸는 코드를 만들 때는 [blocked_integer_vectors.json](tests/SegmentedIntegers.Tests/TestDatas/blocked_integer_vectors.json)으로 확인할 수 있습니다. 여덟 가지 블록이 모두 들어 있습니다.
 
@@ -160,7 +141,6 @@ src/SegmentedIntegers/
   BlockedIntegers.Validators.cs   블록 검사
   BlockedIntegers.Statistics.cs   통계
   IntegerSamples.cs               방식 고르기
-  SortedSetIntegers.cs            예전 형식
   Proto/                          메시지 정의
 tests/SegmentedIntegers.Tests/    시험
 ```
