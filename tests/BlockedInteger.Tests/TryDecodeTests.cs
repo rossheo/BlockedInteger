@@ -36,7 +36,7 @@ public class TryDecodeTests
     [Test]
     public async Task BrokenBlocks_AreRefused()
     {
-        // 음수 개수로 합계를 낮춰 상한을 지나려는 것.
+        // 음수 Count로 합계를 줄여 상한 검사를 우회하려는 메시지.
         BlockedInteger negative = new();
         negative.Blocks.Add(new Block { Constant = new() { Count = -8_000 } });
         negative.Blocks.Add(new Block { Constant = new() { Count = 8_192 } });
@@ -49,7 +49,7 @@ public class TryDecodeTests
     [NotInParallel]
     public async Task AMessageFullOfBrokenBlocks_IsRefusedAtTheFirstOne()
     {
-        // 64KB를 두 바이트짜리 빈 블록으로 채운 것. 블록마다 까닭을 적으면 수 MB가 된다.
+        // 2바이트짜리 빈 블록으로 채운 64KB 메시지. 블록마다 오류 문자열을 만들면 수 MB를 사용하게 된다.
         BlockedInteger proto = new();
         for (int i = 0; i < 32_768; i++) proto.Blocks.Add(new Block());
         BlockedIntegers.TryDecode(proto, 500, out _);
@@ -62,7 +62,7 @@ public class TryDecodeTests
         await Assert.That(used).IsLessThan(10_000);
     }
 
-    /// <summary>한 번에 풀기와 까닭을 모으는 검사의 판정은 늘 같다.</summary>
+    /// <summary>TryDecode와 TryValidate의 판정은 항상 같아야 한다.</summary>
     [Test]
     public async Task ItAgreesWithTryValidate_OnRandomMessages()
     {

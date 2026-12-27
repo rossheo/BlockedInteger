@@ -10,7 +10,7 @@ public static partial class BlockedIntegers
         /// <summary>원본 값의 개수.</summary>
         public long TotalValues { get; init; }
 
-        /// <summary>묶기 전의 크기 (바이트). 값 하나를 8바이트로 셉니다.</summary>
+        /// <summary>원본 크기 (바이트). 값 하나를 8바이트로 계산합니다.</summary>
         public long OriginalSize { get; init; }
 
         /// <summary>압축 크기 (바이트).</summary>

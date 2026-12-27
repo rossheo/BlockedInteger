@@ -16,7 +16,7 @@ public class EncodeSetTests
     [Test]
     public async Task ShuffledNumbers_AreTenTimesShorterThanEncode()
     {
-        // 섞인 채로 묶는 것보다 짧아야 이 함수의 까닭이 선다.
+        // 정렬되지 않은 입력에서 Encode보다 충분히 작아야 한다.
         var random = new Random(7);
         long[] shuffled = [.. Enumerable.Range(1, 500).Select(static i => (long)i).OrderBy(_ => random.Next())];
 
@@ -31,7 +31,7 @@ public class EncodeSetTests
         List<string> wrong = [];
         for (int round = 0; round < 3_000; round++)
         {
-            // 조밀한 구간 · 드문 구간 · 이어진 구간 · 건너뛴 구간을 섞는다. 가끔 long의 끝에 붙인다.
+            // 간격이 좁은 구간, 넓은 구간, 일정한 구간을 섞고, 일부는 long.MinValue 근처에서 시작한다.
             long next = random.Next(4) switch { 0 => long.MinValue, 1 => -50L, 2 => 1L, _ => random.NextInt64() / 2 };
             List<long> set = [];
             for (int part = random.Next(1, 6); part > 0; part--)
@@ -48,9 +48,9 @@ public class EncodeSetTests
             var encoded = BlockedIntegers.EncodeSet(set);
             int limit = BlockedIntegers.Encode(set).CalculateSize() + 2;
             if (!BlockedIntegers.TryDecode(encoded, set.Count, out var decoded) || !decoded.SequenceEqual(set))
-                wrong.Add($"{round}번째: 값이 다르다");
+                wrong.Add($"{round}회차: 값이 다름");
             if (encoded.CalculateSize() > limit)
-                wrong.Add($"{round}번째: {encoded.CalculateSize()} > {limit}");
+                wrong.Add($"{round}회차: {encoded.CalculateSize()} > {limit}");
         }
 
         await Assert.That(wrong).IsEmpty();

@@ -8,8 +8,9 @@ namespace Blocked.Integers.Tests;
 using Kind = BlockedInteger.Types.Block.BlockOneofOneofCase;
 
 /// <summary>
-/// 묶은 바이트를 못 박는다. 저장해 둔 것과 다른 언어로 만든 풀기가 여기에 기대므로, 이 시험이 깨지면 형식이나 고르는 법이 바뀐 것이다.
-/// 다른 언어의 풀기도 <c>TestDatas/blocked_integer_vectors.json</c>으로 확인할 수 있다(큰 수가 깎이지 않게 값은 글자로 적었다).
+/// 인코딩 결과의 바이트를 고정하는 테스트. 이미 저장된 데이터와 다른 언어로 구현한 디코더가 이 형식에 의존하므로,
+/// 실패하면 형식이나 블록 선택 방식이 바뀐 것이다.
+/// 다른 언어의 디코더도 <c>TestDatas/blocked_integer_vectors.json</c>으로 검증할 수 있다(큰 정수의 정밀도 손실을 막기 위해 값을 문자열로 저장했다).
 /// </summary>
 public class WireVectorsTests
 {
@@ -45,7 +46,7 @@ public class WireVectorsTests
     {
         foreach (var vector in Vectors())
         {
-            if (vector.Name == "defaults") continue;  // 인코더는 고르지 않지만 형식으로는 옳은 블록들
+            if (vector.Name == "defaults") continue;  // 인코더가 생성하지는 않지만 형식상 유효한 블록들
 
             var proto = vector.Name == "shuffled_set" ? BlockedIntegers.EncodeSet(vector.Values.Reverse()) : BlockedIntegers.Encode(vector.Values.AsSpan());
             await Assert.That(Convert.ToHexString(proto.ToByteArray())).IsEqualTo(Convert.ToHexString(vector.Bytes)).Because(vector.Name);

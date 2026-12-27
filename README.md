@@ -1,6 +1,6 @@
 # BlockedInteger
 
-`long` 목록을 Protobuf로 짧게 묶는 .NET 라이브러리입니다. 번호 목록을 저장하거나 네트워크로 보낼 때 씁니다.
+정수(`long`) 목록을 Protobuf로 압축해 인코딩하는 .NET 라이브러리입니다. ID 목록 등을 저장하거나 네트워크로 전송할 때 크기를 줄여 줍니다.
 
 ```powershell
 dotnet add package BlockedInteger
@@ -9,108 +9,79 @@ dotnet add package BlockedInteger
 ```csharp
 using Blocked.Integers;
 
-BlockedInteger packed = BlockedIntegers.EncodeSet([1001, 1002, 1003, 1007]);   // 순서에 뜻이 없는 번호
-if (BlockedIntegers.TryDecode(received, maxValues: 5000, out IReadOnlyList<long> ids)) { /* … */ }
+// 인코딩
+BlockedInteger encoded = BlockedIntegers.EncodeSet([1001, 1002, 1003, 1007]);
+
+// 디코딩
+if (BlockedIntegers.TryDecode(encoded, maxValues: 5000, out IReadOnlyList<long> ids))
+{
+    // ids = [1001, 1002, 1003, 1007]
+}
 ```
 
-## 무엇을 쓸까
+## 어떤 방식을 사용할까
 
-| 목록 | 쓸 것 |
+| 데이터 | 권장 방식 |
 |---|---|
-| 순서와 중복에 뜻이 없는 번호(끝낸 일, 켜진 스위치) | `BlockedIntegers.EncodeSet` |
-| 순서나 중복을 지켜야 하는 목록, 다른 목록과 짝을 이루는 목록 | `BlockedIntegers.Encode` |
-| 보통 열 개가 안 되는 목록 | 묶지 않고 `repeated int64`. 묶으면 블록마다 6바이트 넘게 덧붙는다 |
+| 순서와 중복이 중요하지 않은 ID 목록 (예: 완료한 작업, 활성화된 항목) | `BlockedIntegers.EncodeSet` |
+| 순서나 중복을 보존해야 하는 목록, 다른 목록과 인덱스로 대응하는 목록 | `BlockedIntegers.Encode` |
+| 값이 10개 이하인 짧은 목록 | `repeated int64` (블록마다 6바이트 이상의 오버헤드가 있어 압축하면 오히려 커집니다) |
 
-어느 쪽이 짧은지는 숫자의 모양에 달렸습니다. 실제로 실릴 만한 목록을 여러 벌 뽑아 재고, 가장 짧은 것 하나를 그 자리에 정해 씁니다. 보낼 때마다 여러 방식으로 묶어 볼 필요는 없습니다.
+압축 효과는 데이터의 분포에 따라 달라집니다. `IntegerSamples`에 실제 데이터와 비슷한 목록을 넣으면 방식별 크기를 비교할 수 있습니다. 전송할 때마다 측정하지 말고, 메시지 필드마다 한 번만 측정해 방식을 고정하는 것을 권장합니다.
 
 ```csharp
 Console.WriteLine(IntegerSamples.Measure(lists, orderMatters: false));
-// EncodeSet — 목록 30개 · 묶지 않음 18008 · Encode 9334 · EncodeSet 3992 (바이트)
+// EncodeSet — 목록 30개 · 미압축 18008 · Encode 9334 · EncodeSet 3992 (바이트)
 ```
 
-목록 2,000개씩을 재어 본 평균 바이트입니다.
+다음은 데이터 유형별로 목록 2,000개를 측정한 평균 크기(바이트)입니다. 입력은 모두 오름차순입니다.
 
-| 목록 | 묶지 않음 | `Encode` | `EncodeSet` |
+| 데이터 | `repeated int64` | `Encode` | `EncodeSet` |
 |---|---|---|---|
-| 이어진 번호 100개 | 200 | 11 | **11** |
-| 이어진 번호 300개에서 10% 빠짐 | 540 | 148 | **82** |
-| 번호 300개 가운데 절반 | 300 | 161 | **81** |
-| 1,000 가운데 30개 | 55 | 37 | **37** |
-| 10만 가운데 100개 | 283 | 198 | **198** |
-| 900만 가운데 200개 | 753 | 549 | **549** |
-| 1,000 가운데 5개 | **9** | 15 | 15 |
+| 연속된 정수 100개 | 200 | 11 | **11** |
+| 연속된 정수 300개 중 10% 누락 | 540 | 148 | **82** |
+| 연속된 정수 300개 중 50% 누락 | 300 | 161 | **81** |
+| 1 ~ 1,000 중 임의의 30개 | 55 | 37 | **37** |
+| 1 ~ 10만 중 임의의 100개 | 283 | 198 | **198** |
+| 1 ~ 900만 중 임의의 200개 | 753 | 549 | **549** |
+| 1 ~ 1,000 중 임의의 5개 | **9** | 15 | 15 |
 
-목록은 모두 오름차순입니다. 뒤섞인 번호는 `Encode`로 거의 줄지 않습니다.
+정렬되지 않은 목록은 `Encode`로 거의 압축되지 않습니다. 순서가 중요하지 않다면 `EncodeSet`을 사용하세요.
 
-## BlockedIntegers
-
-```csharp
-// 묶기
-BlockedInteger packed = BlockedIntegers.Encode(values);      // ReadOnlySpan<long> · IEnumerable<long>. 순서와 중복을 지킨다
-BlockedInteger set = BlockedIntegers.EncodeSet(ids);         // 정렬하고 중복을 뺀다. 풀면 오름차순이다
-
-// 받은 것 풀기 — 검사와 풀기를 한 번에
-bool ok = BlockedIntegers.TryDecode(received, maxValues: 5000, out IReadOnlyList<long> values);
-
-// 믿을 수 있는 것 풀기
-IReadOnlyList<long> all = BlockedIntegers.Decode(packed);
-IReadOnlyList<long> page = BlockedIntegers.DecodePage(packed, pageIndex: 5, pageSize: 1000);
-long pages = BlockedIntegers.GetPageCount(packed, pageSize: 1000);
-foreach (var part in BlockedIntegers.DecodePages(packed, pageSize: 1000)) { }   // 처음부터 끝까지 볼 때는 이쪽이 빠르다
-
-// 살펴보기
-bool valid = BlockedIntegers.TryValidate(packed, maxValues: 5000, out List<string> errors);   // 틀린 까닭을 모두 모은다
-BlockedIntegers.CompressionStatistics stats = BlockedIntegers.GetCompressionStatistics(packed);
-```
-
-**네트워크에서 받은 것은 `TryDecode`로 풉니다.** 약 10바이트짜리 블록 하나가 8,192개로 풀리므로, 작은 메시지가 수천만 개로 부풀 수 있습니다. `maxValues`에는 그 목록에서 기대하는 가장 긴 길이를 줍니다. `TryDecode`는 처음 틀린 곳에서 멈추고, 메시지에 필드가 없으면(`null`) 빈 목록으로 봅니다. 형식과 개수만 보므로, 오름차순이어야 하는 목록이면 받은 쪽에서 확인합니다.
-
-`Encode`가 묶는 예입니다.
+## 사용법
 
 ```csharp
-BlockedIntegers.Encode([9000, 9001, 9002, -10001, -10006, -10009, 100, 100, 100]);
-// Arithmetic(first 9000, step 1, count 3) · Descending(first -10001, diffs 5 3) · Constant(value 100, count 3)
+// 인코딩
+BlockedInteger list = BlockedIntegers.Encode(values);     // 순서와 중복을 보존
+BlockedInteger set = BlockedIntegers.EncodeSet(ids);      // 정렬하고 중복을 제거
+
+// 검증과 디코딩을 한 번에 (신뢰할 수 없는 데이터)
+bool ok = BlockedIntegers.TryDecode(received, maxValues: 5000, out IReadOnlyList<long> decoded);
+
+// 디코딩 (신뢰할 수 있는 데이터)
+IReadOnlyList<long> all = BlockedIntegers.Decode(list);
+
+// 페이지 단위 디코딩
+long pageCount = BlockedIntegers.GetPageCount(list, pageSize: 1000);
+IReadOnlyList<long> page = BlockedIntegers.DecodePage(list, pageIndex: 5, pageSize: 1000);
+foreach (IReadOnlyList<long> each in BlockedIntegers.DecodePages(list, pageSize: 1000)) { }   // 전체를 순회할 때 더 빠름
+
+// 검증 오류 확인, 압축 통계
+bool valid = BlockedIntegers.TryValidate(list, maxValues: 5000, out List<string> errors);
+BlockedIntegers.CompressionStatistics stats = BlockedIntegers.GetCompressionStatistics(list);
 ```
 
-### 여덟 가지 블록
+### 신뢰할 수 없는 데이터
 
-위에서부터 맞는 것을 씁니다.
+**네트워크로 받은 데이터는 반드시 `TryDecode`로 디코딩하세요.** 약 10바이트짜리 블록 하나가 최대 8,192개의 값으로 확장되므로, 악의적으로 만든 작은 메시지가 수천만 개의 값이 될 수 있습니다. `maxValues`에는 해당 목록에서 예상되는 최대 길이를 지정합니다.
 
-| 블록 | `Encode`가 고르는 때 | 담는 것 |
-|---|---|---|
-| Constant | 같은 값이 3개 이상 | 값, 개수 |
-| Arithmetic | 간격이 같은 값이 3개 이상 | 첫 값, 간격, 개수 |
-| AscendingBitmap | 겹치지 않고 커지는 값이 8개 이상, 폭 63까지 | 첫 값, 64비트 비트맵 |
-| Ascending | 작아지지 않는 값 | 첫 값, 앞의 값과의 차이들 |
-| DescendingBitmap | 겹치지 않고 작아지는 값이 8개 이상, 폭 63까지 | 첫 값, 64비트 비트맵 |
-| Descending | 커지지 않는 값 | 첫 값, 앞의 값과의 차이들 |
-| DeltaOfDelta | 오르내리지만 간격이 63까지만 바뀌는 값 | 첫 값, 첫 간격, 간격이 바뀐 양들 |
-| Delta | 그 밖에 폭 8,191까지 | 기준값, 기준값과의 차이들 |
+- 첫 오류에서 즉시 중단하고 `false`를 반환합니다.
+- 메시지에 필드가 없으면(`null`) 빈 목록으로 처리합니다.
+- 형식과 개수만 검증합니다. 정렬 여부나 중복은 검증하지 않으므로 필요하면 직접 확인하세요.
 
-블록 하나에는 8,192개까지 담습니다.
+## 메시지에 포함하기
 
-### 블록을 나누는 법
-
-`Encode`는 값을 하나씩 받으며 바로 정하고 되돌아가지 않습니다. 빠른 대신 가장 짧은 답이 아닐 때가 있습니다.
-
-- 오르내리면서 폭이 8,191을 넘고 간격도 63보다 크게 바뀌면 새 블록을 시작합니다.
-- 같은 값이나 간격이 같은 값이 5개 이상 이어지면(계속 커지거나 작아지는 구간에서는 16개) 그 부분을 따로 떼어 Constant나 Arithmetic으로 담습니다.
-
-`EncodeSet`은 목록 전체를 정렬해 두고 뒤에서부터 크기를 재어, 어디서 나눌지 거의 가장 짧게 고릅니다. 형식은 같아서 푸는 쪽은 차이를 모릅니다.
-
-### 받아들이는 범위
-
-`TryDecode`와 `TryValidate`는 형식의 상한만 봅니다. `Encode`가 만들지 않는 블록(값이 하나뿐인 Constant 등)도 형식에 맞으면 받아들이므로, 다른 언어로 묶은 것도 풀 수 있습니다. 상한은 [BlockedInteger.proto](https://github.com/rossheo/BlockedInteger/blob/main/src/BlockedInteger/Proto/BlockedInteger.proto)에 적혀 있습니다.
-
-## 형식
-
-- 메시지는 [BlockedInteger.proto](https://github.com/rossheo/BlockedInteger/blob/main/src/BlockedInteger/Proto/BlockedInteger.proto)에 있습니다.
-- **같은 목록은 늘 같은 바이트가 됩니다.** 블록을 고르는 법을 바꾸면 바이트가 달라지지만, 예전에 묶은 것은 그대로 풀립니다.
-- 다른 언어로 푸는 코드를 만들 때는 [blocked_integer_vectors.json](https://github.com/rossheo/BlockedInteger/blob/main/tests/BlockedInteger.Tests/TestDatas/blocked_integer_vectors.json)으로 확인할 수 있습니다. 여덟 가지 블록이 모두 들어 있습니다.
-
-## 내 메시지 안에 넣기
-
-패키지에 `BlockedInteger.proto`가 들어 있습니다. `Grpc.Tools`로 메시지를 만드는 프로젝트에서는 경로를 적지 않아도 바로 `import` 됩니다.
+패키지에 `BlockedInteger.proto`가 포함되어 있습니다. `Grpc.Tools`를 사용하는 프로젝트에서는 별도의 경로 설정 없이 `import`할 수 있습니다.
 
 ```xml
 <PackageReference Include="BlockedInteger" Version="1.*" />
@@ -120,49 +91,94 @@ BlockedIntegers.Encode([9000, 9001, 9002, -10001, -10006, -10009, 100, 100, 100]
 
 ```proto
 import "BlockedInteger.proto";
-message Mailbox { blocked.integers.BlockedInteger read_ids = 1; }  // 읽은 편지의 번호
+
+message Mailbox {
+  blocked.integers.BlockedInteger read_ids = 1;  // 읽은 메일의 ID
+}
 ```
 
 ```csharp
 var mailbox = new Mailbox { ReadIds = BlockedIntegers.EncodeSet(ids) };
 ```
 
-## 구성
+## 동작 방식
+
+목록을 여러 블록으로 나누고, 블록마다 값의 패턴에 맞는 형식으로 저장합니다.
+
+```csharp
+BlockedIntegers.Encode([9000, 9001, 9002, -10001, -10006, -10009, 100, 100, 100]);
+// 블록 1: Arithmetic (first 9000, step 1, count 3)
+// 블록 2: Descending (first -10001, diffs 5 3)
+// 블록 3: Constant   (value 100, count 3)
+```
+
+### 블록 종류
+
+`Encode`는 다음 표의 위에서부터 조건을 확인해 처음으로 일치하는 블록을 선택합니다. 블록 하나에는 최대 8,192개의 값이 들어갑니다.
+
+| 블록 | 선택 조건 | 저장 내용 |
+|---|---|---|
+| Constant | 같은 값이 3개 이상 | 값, 개수 |
+| Arithmetic | 등차수열이 3개 이상 | 첫 값, 증분, 개수 |
+| AscendingBitmap | 중복 없는 오름차순 8개 이상, 범위 63 이하 | 첫 값, 64비트 비트맵 |
+| Ascending | 오름차순 | 첫 값, 이전 값과의 차이 |
+| DescendingBitmap | 중복 없는 내림차순 8개 이상, 범위 63 이하 | 첫 값, 64비트 비트맵 |
+| Descending | 내림차순 | 첫 값, 이전 값과의 차이 |
+| DeltaOfDelta | 증분의 변화량이 63 이하 | 첫 값, 첫 증분, 증분의 변화량 |
+| Delta | 범위 8,191 이하 | 기준값, 기준값과의 차이 |
+
+### 블록 분할
+
+`Encode`는 값을 하나씩 처리하면서 블록을 즉시 결정합니다. 빠르지만 항상 최소 크기를 보장하지는 않습니다.
+
+- 오름차순도 내림차순도 아니면서 범위가 8,191을 넘고 증분의 변화량도 63을 넘으면 새 블록을 시작합니다.
+- 같은 값이나 등차수열이 5개 이상 이어지면 별도의 Constant 또는 Arithmetic 블록으로 분리합니다. 오름차순이나 내림차순 구간에서는 16개부터 분리합니다.
+
+`EncodeSet`은 전체 목록을 정렬한 뒤 분할 방법별 크기를 비교하므로 최소 크기에 가깝습니다. 두 방식의 출력 형식은 같아서 디코딩 방법도 같습니다.
+
+## 호환성
+
+- 메시지 형식은 [BlockedInteger.proto](https://github.com/rossheo/BlockedInteger/blob/main/src/BlockedInteger/Proto/BlockedInteger.proto)에 정의되어 있습니다.
+- **같은 입력은 항상 같은 바이트로 인코딩됩니다.** 이후 버전에서 블록 선택 방식이 바뀌면 바이트가 달라질 수 있지만, 이전에 인코딩한 데이터는 그대로 디코딩할 수 있습니다.
+- 인코더가 생성하지 않는 블록(예: 값이 하나뿐인 Constant)도 형식에 맞으면 유효한 것으로 처리합니다. 따라서 다른 언어로 구현한 인코더의 출력도 디코딩할 수 있습니다.
+- 다른 언어로 디코더를 구현할 때는 [blocked_integer_vectors.json](https://github.com/rossheo/BlockedInteger/blob/main/tests/BlockedInteger.Tests/TestDatas/blocked_integer_vectors.json)으로 결과를 검증할 수 있습니다. 여덟 종류의 블록이 모두 포함되어 있습니다.
+
+## 프로젝트 구조
 
 ```
 src/BlockedInteger/
   BlockedIntegers.cs              공개 API · 상수
-  BlockedIntegers.Accumulator.cs  Encode가 블록을 고르는 법
-  BlockedIntegers.Sets.cs         EncodeSet이 블록을 고르는 법
-  BlockedIntegers.Encoders.cs     블록 쓰기
-  BlockedIntegers.Decoders.cs     블록 풀기
-  BlockedIntegers.Validators.cs   블록 검사
-  BlockedIntegers.Statistics.cs   통계
-  IntegerSamples.cs               방식 고르기
+  BlockedIntegers.Accumulator.cs  Encode의 블록 선택
+  BlockedIntegers.Sets.cs         EncodeSet의 블록 선택
+  BlockedIntegers.Encoders.cs     블록 인코딩
+  BlockedIntegers.Decoders.cs     블록 디코딩
+  BlockedIntegers.Validators.cs   블록 검증
+  BlockedIntegers.Statistics.cs   압축 통계
+  IntegerSamples.cs               방식별 크기 측정
   Proto/                          메시지 정의
-  buildTransitive/                쓰는 쪽에서 메시지 정의를 찾게 하는 것
-tests/BlockedInteger.Tests/       시험
+  buildTransitive/                .proto 경로를 추가하는 MSBuild 설정
+tests/BlockedInteger.Tests/       테스트
 ```
 
-## 빌드와 시험
+## 빌드와 테스트
 
-.NET 10 SDK 이상이 필요합니다. 메시지의 C# 코드는 빌드할 때 `Grpc.Tools`가 만들므로 `protoc`를 따로 깔지 않아도 되고, 윈도와 리눅스에서 모두 됩니다.
+.NET 10 SDK 이상이 필요합니다. `.proto`는 빌드할 때 자동으로 컴파일되므로 `protoc`를 따로 설치하지 않아도 됩니다.
 
 ```powershell
 dotnet test
 ```
 
-시험 클래스 하나만 돌릴 때:
+특정 테스트 클래스만 실행하려면 다음과 같이 합니다.
 
 ```powershell
 dotnet run --project tests/BlockedInteger.Tests -- --treenode-filter "/*/*/EncodeSetTests/*"
 ```
 
-## 새 버전 내기
+## 배포
 
-버전은 `version.json`의 `major`와 HEAD 커밋의 연·월(UTC), 그달의 커밋 수로 저절로 정해집니다. 2026년 12월의 8번째 커밋이면 `1.2612.8`입니다. 예전에 묶은 것을 풀 수 없게 되거나 쓰던 코드를 고쳐야 하면 `major`를 올립니다.
+버전은 `version.json`의 `major`, HEAD 커밋의 연월(UTC), 해당 월의 커밋 수로 자동 결정됩니다. 예를 들어 2026년 12월의 여덟 번째 커밋은 `1.2612.8`입니다. 이전 데이터를 디코딩할 수 없거나 기존 코드를 수정해야 하는 변경이 있으면 `major`를 올립니다.
 
-먼저 커밋하고 푸시한 뒤 Release로 빌드합니다. `src/BlockedInteger/bin/Release/`에 `.nupkg`와 `.snupkg`가 생깁니다.
+변경 사항을 커밋하고 푸시한 뒤 Release로 빌드하면 `src/BlockedInteger/bin/Release/`에 `.nupkg`와 `.snupkg`가 생성됩니다.
 
 ```powershell
 dotnet build -c Release

@@ -2333,7 +2333,7 @@ public class BlockedIntegersTests
 
     // ─── Decode ↔ DecodePage ↔ DecodePages 정합성 ───
     // 각 블록 타입에 대해 Decode(proto) == concat(DecodePage 페이지 sweep) == concat(DecodePages)임을 검증.
-    // 구현이 따로 있으므로 한쪽만 고치면 드러나게 한다.
+    // 구현이 서로 분리되어 있으므로 결과가 항상 일치하는지 확인한다.
 
     private static async Task AssertPageSweepMatchesDecode(long[] input)
     {
@@ -2425,12 +2425,12 @@ public class BlockedIntegersTests
         await AssertPageSweepMatchesDecode(input);
     }
 
-    // ─── 아주 큰 페이지 ───
+    // ─── 매우 큰 pageSize ───
 
     [Test]
     public async Task HugePageSize_DoesNotReserveMemory()
     {
-        // pageSize만큼 미리 잡으면 16GB를 잡으려다 실패한다.
+        // pageSize만큼 미리 할당하면 약 16GB가 필요해 실패한다.
         var proto = BlockedIntegers.Encode([3L, 1, 2]);
 
         await Assert.That(BlockedIntegers.DecodePage(proto, 0, int.MaxValue)).IsEquivalentTo([3L, 1, 2], CollectionOrdering.Matching);
@@ -2605,7 +2605,7 @@ public class BlockedIntegersTests
         // 상한 오버로드는 이를 거부해야 한다.
         var bomb = BuildConstantProto(1_000, 8_192);
 
-        // 블록별 상한(8192)만 검사하는 상한 없는 오버로드는 통과한다 - 이 사실이 곧
+        // 전체 상한을 지정하지 않는 오버로드는 통과한다 - 이 사실이 곧
         // 상한 오버로드가 필요한 이유다.
         await Assert.That(BlockedIntegers.TryValidate(bomb, out _)).IsTrue();
 

@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
-    <!-- 네임스페이스가 BlockedInteger면 메시지 BlockedInteger와 이름이 겹쳐 쓰는 쪽에서 부르지 못한다. -->
+    <!-- 네임스페이스를 BlockedInteger로 하면 메시지 클래스 BlockedInteger와 이름이 충돌한다. -->
     <RootNamespace>Blocked.Integers</RootNamespace>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -12,9 +12,9 @@
   </PropertyGroup>
 
   <PropertyGroup>
-    <!-- 버전 · Authors · Copyright는 Directory.Build.targets가 version.json과 HEAD 커밋으로 정한다. -->
+    <!-- 버전 · Authors · Copyright는 Directory.Build.targets가 version.json과 HEAD 커밋을 기준으로 주입한다. -->
     <PackageId>BlockedInteger</PackageId>
-    <Description>long 목록을 Protobuf로 짧게 묶습니다. 번호 목록을 저장하거나 네트워크로 보낼 때 씁니다. / Compact Protobuf encoding for lists and sets of 64-bit integers, with safe bounded decoding.</Description>
+    <Description>정수(long) 목록을 Protobuf로 압축해 인코딩하는 라이브러리입니다. ID 목록 등을 저장하거나 네트워크로 전송할 때 크기를 줄여 줍니다. / Compact Protobuf encoding for lists and sets of 64-bit integers, with safe bounded decoding.</Description>
     <PackageTags>protobuf;integer;compression;delta;bitmap;encoding;varint</PackageTags>
     <PackageProjectUrl>https://github.com/rossheo/BlockedInteger</PackageProjectUrl>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
@@ -36,7 +36,7 @@
     <Protobuf Include="Proto\*.proto" ProtoRoot="Proto" GrpcServices="None" />
   </ItemGroup>
 
-  <!-- 쓰는 쪽이 자기 메시지에서 import "BlockedInteger.proto"를 할 수 있게 함께 담는다. -->
+  <!-- 패키지를 사용하는 프로젝트가 자체 .proto에서 import "BlockedInteger.proto"를 할 수 있도록 함께 포함한다. -->
   <ItemGroup>
     <None Include="Proto\*.proto" Pack="true" PackagePath="proto" />
     <None Include="buildTransitive\BlockedInteger.targets" Pack="true" PackagePath="build;buildTransitive" />

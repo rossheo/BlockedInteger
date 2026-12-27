@@ -1,58 +1,58 @@
 syntax = "proto3";
 
-// C# 네임스페이스는 이 이름에서 저절로 Blocked.Integers가 된다.
+// C# 네임스페이스는 패키지 이름에 따라 Blocked.Integers로 생성된다.
 package blocked.integers;
 
-// 정수 목록을 블록으로 나눠 담은 것. 블록을 차례로 풀어 이으면 원래 목록이 된다.
-// 더하고 빼는 셈은 모두 64비트에서 넘치면 되돌아온다(2의 보수).
+// 블록 단위로 인코딩한 정수 목록. 블록을 순서대로 디코딩해 이어 붙이면 원래 목록이 된다.
+// 덧셈과 뺄셈은 모두 64비트 2의 보수 연산이며, 오버플로가 발생하면 순환(wrap)한다.
 message BlockedInteger {
-  // 블록 하나는 값을 8,192개까지 담는다.
+  // 블록 하나에는 최대 8,192개의 값이 들어간다.
   message Block {
-    // 같은 값이 count번 이어진다.
+    // 같은 값이 count번 반복된다.
     message ConstantBlock {
       sint64 value = 1;
       int32 count = 2;  // 1 ~ 8,192
     }
 
-    // first부터 step씩 바뀌는 값이 count개 이어진다.
+    // first에서 시작해 step씩 증가하는 등차수열. 값의 개수는 count이다.
     message ArithmeticBlock {
       sint64 first = 1;
       sint64 step = 2;
       int32 count = 3;  // 1 ~ 8,192
     }
 
-    // first와, 그보다 1 ~ 63 큰 값들. 비트 i(0 ~ 62)가 켜져 있으면 first + i + 1이 있다.
+    // 첫 값 first와 그보다 1 ~ 63 큰 값들. 비트 i(0 ~ 62)가 1이면 first + i + 1이 포함된다.
     message AscendingBitmapBlock {
       sint64 first = 1;
       uint64 bits = 2;
     }
 
-    // 작아지지 않는 값들.
+    // 오름차순 값(같은 값이 연속될 수 있음).
     message AscendingBlock {
       sint64 first = 1;
-      repeated uint64 diffs = 2;  // 앞의 값보다 얼마나 큰지. 8,191개까지
+      repeated uint64 diffs = 2;  // 현재 값 - 이전 값. 최대 8,191개
     }
 
-    // first와, 그보다 1 ~ 63 작은 값들. 비트 i(0 ~ 62)가 켜져 있으면 first - i - 1이 있다.
+    // 첫 값 first와 그보다 1 ~ 63 작은 값들. 비트 i(0 ~ 62)가 1이면 first - i - 1이 포함된다.
     message DescendingBitmapBlock {
       sint64 first = 1;
       uint64 bits = 2;
     }
 
-    // 커지지 않는 값들.
+    // 내림차순 값(같은 값이 연속될 수 있음).
     message DescendingBlock {
       sint64 first = 1;
-      repeated uint64 diffs = 2;  // 앞의 값보다 얼마나 작은지. 8,191개까지
+      repeated uint64 diffs = 2;  // 이전 값 - 현재 값. 최대 8,191개
     }
 
-    // 간격이 조금씩 바뀌는 값들. 첫 두 값은 first와 first + first_delta이다.
+    // 증분이 조금씩 변하는 값. 처음 두 값은 first와 first + first_delta이다.
     message DeltaOfDeltaBlock {
       sint64 first = 1;
       sint64 first_delta = 2;
-      repeated sint64 delta_of_deltas = 3;  // 간격이 앞의 간격보다 얼마나 바뀌는지. -8,191 ~ 8,191, 8,190개까지
+      repeated sint64 delta_of_deltas = 3;  // 현재 증분 - 이전 증분. 범위는 -8,191 ~ 8,191, 최대 8,190개
     }
 
-    // 좁은 범위에서 오르내리는 값들. 값은 reference + deltas[i]이고, 가장 큰 값과 작은 값의 차이는 8,191까지다.
+    // 좁은 범위 안의 임의의 값. 각 값은 reference + deltas[i]이며, 최댓값과 최솟값의 차이는 8,191 이하이다.
     message DeltaBlock {
       sint64 reference = 1;
       repeated sint64 deltas = 2;  // 1 ~ 8,192개
