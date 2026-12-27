@@ -11,7 +11,9 @@
 	     기본값(1.0.0)이 스탬프되는 문제가 있었다. -->
 	<!-- GenerateNuspec도 포함해야 한다: GeneratePackageOnBuild=true이면 dotnet pack이 빌드 없이 패키징만
 	     하므로 위 두 타깃이 돌지 않아, 버전이 기본값(1.0.0)인 패키지가 만들어진다. -->
-	<Target Name="GitInformation" BeforeTargets="GetAssemblyVersion;CoreGenerateAssemblyInfo;GenerateNuspec">
+	<!-- BeforeRebuild·BeforeClean도 포함해야 한다: 다시 빌드(Rebuild)는 먼저 지울 패키지의 이름을 구하는데, 그때 버전이
+	     정해져 있지 않으면 이름이 1.0.0으로 굳어 패키지 검사가 없는 파일을 찾다가 실패한다. -->
+	<Target Name="GitInformation" BeforeTargets="BeforeRebuild;BeforeClean;GetAssemblyVersion;CoreGenerateAssemblyInfo;GenerateNuspec">
 		<PropertyGroup>
 			<!-- version.json에서 Major 읽기 -->
 			<VersionJsonPath>$(MSBuildThisFileDirectory)version.json</VersionJsonPath>
