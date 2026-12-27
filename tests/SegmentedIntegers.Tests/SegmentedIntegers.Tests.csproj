@@ -1,15 +1,15 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
+    <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="CsvHelper" Version="33.1.0" />
-    <PackageReference Include="TUnit" Version="1.45.29" />
+    <PackageReference Include="TUnit" Version="1.95.10" />
   </ItemGroup>
 
   <ItemGroup>
@@ -17,12 +17,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Update="TestDatas\sorted_int_data_01.csv">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </None>
-    <None Update="TestDatas\sorted_int_data_02.csv">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </None>
+    <None Update="TestDatas\*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

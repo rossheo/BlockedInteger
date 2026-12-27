@@ -1,6 +1,4 @@
-/.vs/
-/SegmentedInteger/.vs/
-/**/bin/
-/**/obj/
-/src/SegmentedIntegers/ProtoOuts/
-/SegmentedInteger/TestResults/
+.vs/
+bin/
+obj/
+TestResults/
