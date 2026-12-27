@@ -21,7 +21,7 @@ if (BlockedIntegers.TryDecode(received, maxValues: 5000, out IReadOnlyList<long>
 
 ```csharp
 Console.WriteLine(IntegerSamples.Measure(lists, orderMatters: false));
-// EncodeSet — 목록 30 · 그냥 18000 · Encode 11000 · EncodeSet 2700   (꼴을 보이는 예)
+// EncodeSet — 목록 30 · 그냥 18008 · Encode 9334 · EncodeSet 3992
 ```
 
 목록 2,000개씩을 재어 본 평균 바이트입니다.
@@ -136,7 +136,7 @@ SortedSetIntegers.Decode(packed, out SortedSet<long> values);
 
 ## 내 프로젝트에서 쓰기
 
-`src/SegmentedIntegers`를 폴더째 가져가 프로젝트로 참조합니다. 내 메시지 안에 넣을 때는 다음과 같이 합니다.
+`src/SegmentedIntegers`를 폴더째 가져가 프로젝트로 참조합니다. **[LICENSE](LICENSE)도 함께 가져가고**, 배포하는 프로그램의 오픈소스 고지에 넣어 주세요. 내 메시지 안에 넣을 때는 다음과 같이 합니다.
 
 ```xml
 <ProjectReference Include="..\SegmentedIntegers\SegmentedIntegers.csproj" />
