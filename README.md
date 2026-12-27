@@ -124,7 +124,7 @@ BlockedIntegers.Encode([9000, 9001, 9002, -10001, -10006, -10009, 100, 100, 100]
 패키지에 `BlockedInteger.proto`가 들어 있습니다. `Grpc.Tools`로 메시지를 만드는 프로젝트에서는 경로를 적지 않아도 바로 `import` 됩니다.
 
 ```xml
-<PackageReference Include="BlockedInteger" Version="1.0.0" />
+<PackageReference Include="BlockedInteger" Version="1.*" />
 <PackageReference Include="Grpc.Tools" Version="2.84.0" PrivateAssets="All" />
 <Protobuf Include="Proto\Quest.proto" ProtoRoot="Proto" GrpcServices="None" />
 ```
@@ -169,17 +169,15 @@ dotnet test
 dotnet run --project tests/BlockedInteger.Tests -- --treenode-filter "/*/*/EncodeSetTests/*"
 ```
 
-## 새 판 내기
+## 새 버전 내기
 
-1. `src/BlockedInteger/BlockedInteger.csproj`의 `Version`을 올리고 커밋합니다.
-2. 같은 번호의 태그를 올리면 GitHub가 시험을 거쳐 nuget.org에 냅니다. **한 번 낸 판은 지우거나 다시 낼 수 없습니다.**
+버전은 `version.json`의 `major`와 HEAD 커밋의 연·월(UTC), 그달의 커밋 수로 저절로 정해집니다. 2026년 12월의 8번째 커밋이면 `1.2612.8`입니다. 예전에 묶은 것을 풀 수 없게 되거나 쓰던 코드를 고쳐야 하면 `major`를 올립니다.
+
+먼저 커밋하고 푸시한 뒤 Release로 빌드합니다. `src/BlockedInteger/bin/Release/`에 `.nupkg`와 `.snupkg`가 생깁니다.
 
 ```powershell
-git tag v1.0.1
-git push origin v1.0.1
+dotnet build -c Release
 ```
-
-블록을 고르는 법이 바뀌어 바이트가 달라지면 가운데 번호를, 예전 것을 풀 수 없게 되면 맨 앞 번호를 올립니다.
 
 ## 라이선스
 

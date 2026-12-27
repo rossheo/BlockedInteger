@@ -12,20 +12,18 @@
   </PropertyGroup>
 
   <PropertyGroup>
+    <!-- 버전 · Authors · Copyright는 Directory.Build.targets가 version.json과 HEAD 커밋으로 정한다. -->
     <PackageId>BlockedInteger</PackageId>
-    <Version>1.0.0</Version>
-    <Authors>Ross Heo</Authors>
-    <Copyright>Copyright (c) 2024, Ross Heo</Copyright>
     <Description>long 목록을 Protobuf로 짧게 묶습니다. 번호 목록을 저장하거나 네트워크로 보낼 때 씁니다. / Compact Protobuf encoding for lists and sets of 64-bit integers, with safe bounded decoding.</Description>
     <PackageTags>protobuf;integer;compression;delta;bitmap;encoding;varint</PackageTags>
     <PackageProjectUrl>https://github.com/rossheo/BlockedInteger</PackageProjectUrl>
-    <RepositoryUrl>https://github.com/rossheo/BlockedInteger.git</RepositoryUrl>
-    <RepositoryType>git</RepositoryType>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
     <PackageLicenseExpression>BSD-3-Clause</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
-    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
+    <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
     <EnablePackageValidation>true</EnablePackageValidation>
   </PropertyGroup>
 

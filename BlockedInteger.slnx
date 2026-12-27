@@ -1,4 +1,9 @@
 <Solution>
+  <Folder Name="/Solution items/">
+    <File Path="Directory.Build.targets" />
+    <File Path="README.md" />
+    <File Path="version.json" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="src/BlockedInteger/BlockedInteger.csproj" />
   </Folder>

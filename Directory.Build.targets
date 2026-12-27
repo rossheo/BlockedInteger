@@ -1,0 +1,83 @@
+<Project>
+	<!-- 패키징 대상 라이브러리는 Release 빌드 시 .nupkg/.snupkg를 자동 생성.
+	     테스트(IsPackable=false · Exe)는 제외. -->
+	<PropertyGroup Condition="'$(IsPackable)' != 'false' and '$(OutputType)' != 'Exe' and '$(Configuration)' == 'Release'">
+		<GeneratePackageOnBuild>true</GeneratePackageOnBuild>
+	</PropertyGroup>
+
+	<!-- 버전 속성을 *소비*하는 SDK 타깃(GetAssemblyVersion → AssemblyVersion,
+	     CoreGenerateAssemblyInfo → File/InformationalVersion 속성을 AssemblyInfo.cs로 기록)보다
+	     반드시 먼저 실행돼야 한다. BeforeBuild에 걸면 publish/pack·일부 증분 경로에서 이들 뒤로 밀려
+	     기본값(1.0.0)이 스탬프되는 문제가 있었다. -->
+	<!-- GenerateNuspec도 포함해야 한다: GeneratePackageOnBuild=true이면 dotnet pack이 빌드 없이 패키징만
+	     하므로 위 두 타깃이 돌지 않아, 버전이 기본값(1.0.0)인 패키지가 만들어진다. -->
+	<Target Name="GitInformation" BeforeTargets="GetAssemblyVersion;CoreGenerateAssemblyInfo;GenerateNuspec">
+		<PropertyGroup>
+			<!-- version.json에서 Major 읽기 -->
+			<VersionJsonPath>$(MSBuildThisFileDirectory)version.json</VersionJsonPath>
+			<VersionJsonText Condition="Exists('$(VersionJsonPath)')">$([System.IO.File]::ReadAllText('$(VersionJsonPath)'))</VersionJsonText>
+			<MajorVersion Condition=" '$(VersionJsonText)' != '' ">$([System.Text.RegularExpressions.Regex]::Match($(VersionJsonText), '"major"\s*:\s*(\d+)').Groups[1].Value)</MajorVersion>
+			<MajorVersion Condition=" '$(MajorVersion)' == '' ">0</MajorVersion>
+		</PropertyGroup>
+
+		<!-- Git branch -->
+		<Exec Command="git rev-parse --abbrev-ref HEAD"
+					WorkingDirectory="$(MSBuildThisFileDirectory)"
+					StandardOutputImportance="Low"
+					ConsoleToMSBuild="true">
+			<Output TaskParameter="ConsoleOutput" PropertyName="GitBranchRaw" />
+		</Exec>
+		<!-- HEAD 커밋의 연-월(UTC, committer date). 빌드 시점이 아니라 커밋을 기준으로 삼아야 같은 커밋을
+		     언제 다시 빌드해도 같은 버전이 나온다. git에 넘길 % 기호는 Windows의 Exec(cmd 배치)에서만
+		     두 번 겹쳐 써야 한다. -->
+		<PropertyGroup>
+			<GitPercent>%25</GitPercent>
+			<GitPercent Condition=" '$(OS)' == 'Windows_NT' ">%25%25</GitPercent>
+		</PropertyGroup>
+		<Exec Command="git log -1 --date=iso-strict-local --format=$(GitPercent)cd HEAD"
+					WorkingDirectory="$(MSBuildThisFileDirectory)"
+					EnvironmentVariables="TZ=UTC"
+					StandardOutputImportance="Low"
+					ConsoleToMSBuild="true">
+			<Output TaskParameter="ConsoleOutput" PropertyName="GitCommitDateRaw" />
+		</Exec>
+		<PropertyGroup>
+			<GitCommitMonth>$([System.Text.RegularExpressions.Regex]::Match('$(GitCommitDateRaw)', '\d{4}-\d{2}').Value)</GitCommitMonth>
+		</PropertyGroup>
+		<!-- 커밋한 달의 1일(UTC) 이후 HEAD까지의 커밋 수 -->
+		<Exec Command="git rev-list --count --since=&quot;$(GitCommitMonth)-01T00:00:00Z&quot; HEAD"
+					WorkingDirectory="$(MSBuildThisFileDirectory)"
+					StandardOutputImportance="Low"
+					ConsoleToMSBuild="true">
+			<Output TaskParameter="ConsoleOutput" PropertyName="GitBranchCommitCountRaw" />
+		</Exec>
+
+		<PropertyGroup>
+			<!-- Git 정보 -->
+			<GitBranch>$([System.String]::Copy($(GitBranchRaw)).Trim())</GitBranch>
+			<GitBranchCommitCount>$([System.Text.RegularExpressions.Regex]::Match($([System.String]::Copy($(GitBranchCommitCountRaw)).Trim()), '(\d{1,4})$').Groups[1].Value)</GitBranchCommitCount>
+
+			<!-- 커밋 연월(예: 2026-11 → 2611) -->
+			<DateTimeVersion>$([System.Convert]::ToInt32($(GitCommitMonth.Substring(1).Replace('-', ''))))</DateTimeVersion>
+			<!-- 3자리 SemVer: Major.DateTimeVersion(연월).CommitCount(커밋한 달의 커밋수). minor 자리를 연월이 대체. -->
+			<FullVersion>$(MajorVersion).$(DateTimeVersion).$(GitBranchCommitCount)</FullVersion>
+
+			<!-- 버전 정보 -->
+			<AssemblyVersion>$(FullVersion)</AssemblyVersion>
+			<FileVersion>$(FullVersion)</FileVersion>
+			<!-- NuGet 패키지 버전도 동일 FullVersion으로 일치(version.json이 단일 출처). -->
+			<Version>$(FullVersion)</Version>
+			<PackageVersion>$(FullVersion)</PackageVersion>
+			<!-- SourceRevisionId(Git 커밋 해시)를 자동으로 AssemblyInformationalVersion에 붙입니다. -->
+			<!-- https://github.com/dotnet/sdk/blob/main/src/Tasks/Microsoft.NET.Build.Tasks/targets/Microsoft.NET.GenerateAssemblyInfo.targets -->
+			<InformationalVersion>$(FullVersion)+Branch.$(GitBranch).Sha</InformationalVersion>
+
+			<!-- 메타데이터 -->
+			<Company>RossHeo</Company>
+			<Authors>RossHeo</Authors>
+			<!-- 끝 연도도 커밋을 따른다 — 같은 커밋이면 언제 빌드해도 같은 패키지다. -->
+			<Copyright>Copyright © $(Company) 2024-$(GitCommitMonth.Substring(0, 4))</Copyright>
+			<Product>BlockedInteger</Product>
+		</PropertyGroup>
+	</Target>
+</Project>

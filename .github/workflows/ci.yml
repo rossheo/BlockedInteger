@@ -1,4 +1,4 @@
-name: test
+name: CI
 
 on:
   push:
@@ -16,7 +16,10 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # 버전이 그달 커밋 수로 정해지므로 전체 이력이 필요하다.
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
-      - run: dotnet test
+      - run: dotnet build -c Release -warnaserror
+      - run: dotnet test -c Release --no-build
