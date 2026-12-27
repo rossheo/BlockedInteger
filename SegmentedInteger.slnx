@@ -1,8 +1,0 @@
-<Solution>
-  <Folder Name="/src/">
-    <Project Path="src/SegmentedIntegers/SegmentedIntegers.csproj" />
-  </Folder>
-  <Folder Name="/tests/">
-    <Project Path="tests/SegmentedIntegers.Tests/SegmentedIntegers.Tests.csproj" />
-  </Folder>
-</Solution>

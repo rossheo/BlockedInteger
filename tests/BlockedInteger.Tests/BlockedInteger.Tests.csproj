@@ -13,7 +13,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\SegmentedIntegers\SegmentedIntegers.csproj" />
+    <ProjectReference Include="..\..\src\BlockedInteger\BlockedInteger.csproj" />
   </ItemGroup>
 
   <ItemGroup>
