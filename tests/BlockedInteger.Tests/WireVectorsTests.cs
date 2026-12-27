@@ -47,7 +47,7 @@ public class WireVectorsTests
         {
             if (vector.Name == "defaults") continue;  // 인코더는 고르지 않지만 형식으로는 옳은 블록들
 
-            var proto = vector.Name == "quest_set" ? BlockedIntegers.EncodeSet(vector.Values.Reverse()) : BlockedIntegers.Encode(vector.Values.AsSpan());
+            var proto = vector.Name == "shuffled_set" ? BlockedIntegers.EncodeSet(vector.Values.Reverse()) : BlockedIntegers.Encode(vector.Values.AsSpan());
             await Assert.That(Convert.ToHexString(proto.ToByteArray())).IsEqualTo(Convert.ToHexString(vector.Bytes)).Because(vector.Name);
         }
     }

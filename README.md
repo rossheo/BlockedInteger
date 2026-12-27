@@ -126,16 +126,16 @@ BlockedIntegers.Encode([9000, 9001, 9002, -10001, -10006, -10009, 100, 100, 100]
 ```xml
 <PackageReference Include="BlockedInteger" Version="1.*" />
 <PackageReference Include="Grpc.Tools" Version="2.84.0" PrivateAssets="All" />
-<Protobuf Include="Proto\Quest.proto" ProtoRoot="Proto" GrpcServices="None" />
+<Protobuf Include="Proto\Mailbox.proto" ProtoRoot="Proto" GrpcServices="None" />
 ```
 
 ```proto
 import "BlockedInteger.proto";
-message QuestLog { blocked.integers.BlockedInteger done = 1; }
+message Mailbox { blocked.integers.BlockedInteger read_ids = 1; }  // 읽은 편지의 번호
 ```
 
 ```csharp
-var log = new QuestLog { Done = BlockedIntegers.EncodeSet(ids) };
+var mailbox = new Mailbox { ReadIds = BlockedIntegers.EncodeSet(ids) };
 ```
 
 ## 구성
