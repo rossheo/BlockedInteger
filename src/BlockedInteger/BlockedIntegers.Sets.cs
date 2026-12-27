@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace RossHeo.Integers;
+namespace Blocked.Integers;
 
 using Block = BlockedInteger.Types.Block;
 

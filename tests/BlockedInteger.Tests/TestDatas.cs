@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace RossHeo.Integers.Tests;
+namespace Blocked.Integers.Tests;
 
 internal static class TestDatas
 {

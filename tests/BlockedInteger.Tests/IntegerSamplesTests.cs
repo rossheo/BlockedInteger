@@ -1,4 +1,4 @@
-namespace RossHeo.Integers.Tests;
+namespace Blocked.Integers.Tests;
 
 public class IntegerSamplesTests
 {

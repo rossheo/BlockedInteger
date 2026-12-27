@@ -1,6 +1,6 @@
 using Google.Protobuf;
 
-namespace RossHeo.Integers;
+namespace Blocked.Integers;
 
 /// <summary>
 /// 정수 목록을 어떻게 실을지 <b>자리마다 한 번</b> 정할 때 쓴다: 그 자리에 실제로 실릴 만한 목록을 여러 벌 뽑아 넣고, 가장 짧은 것을 코드에 적는다.

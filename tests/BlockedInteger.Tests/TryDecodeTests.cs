@@ -1,6 +1,6 @@
 using TUnit.Assertions.Enums;
 
-namespace RossHeo.Integers.Tests;
+namespace Blocked.Integers.Tests;
 
 using Block = BlockedInteger.Types.Block;
 

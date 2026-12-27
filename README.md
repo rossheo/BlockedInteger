@@ -7,7 +7,7 @@ dotnet add package BlockedInteger
 ```
 
 ```csharp
-using RossHeo.Integers;
+using Blocked.Integers;
 
 BlockedInteger packed = BlockedIntegers.EncodeSet([1001, 1002, 1003, 1007]);   // 순서에 뜻이 없는 번호
 if (BlockedIntegers.TryDecode(received, maxValues: 5000, out IReadOnlyList<long> ids)) { /* … */ }
@@ -131,7 +131,7 @@ BlockedIntegers.Encode([9000, 9001, 9002, -10001, -10006, -10009, 100, 100, 100]
 
 ```proto
 import "BlockedInteger.proto";
-message QuestLog { blockedinteger.BlockedInteger done = 1; }
+message QuestLog { blocked.integers.BlockedInteger done = 1; }
 ```
 
 ```csharp

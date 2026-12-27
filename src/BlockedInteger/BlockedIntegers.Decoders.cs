@@ -2,7 +2,7 @@ using System.Numerics;
 using System.Runtime.InteropServices;
 using Google.Protobuf.Collections;
 
-namespace RossHeo.Integers;
+namespace Blocked.Integers;
 
 using Block = BlockedInteger.Types.Block;
 

@@ -3,7 +3,7 @@ using System.Text.Json;
 using Google.Protobuf;
 using TUnit.Assertions.Enums;
 
-namespace RossHeo.Integers.Tests;
+namespace Blocked.Integers.Tests;
 
 using Kind = BlockedInteger.Types.Block.BlockOneofOneofCase;
 

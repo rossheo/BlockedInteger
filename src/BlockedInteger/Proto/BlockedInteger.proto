@@ -1,8 +1,7 @@
 syntax = "proto3";
 
-option csharp_namespace = "RossHeo.Integers";
-
-package blockedinteger;
+// C# 네임스페이스는 이 이름에서 저절로 Blocked.Integers가 된다.
+package blocked.integers;
 
 message BlockedInteger {
   message Block {

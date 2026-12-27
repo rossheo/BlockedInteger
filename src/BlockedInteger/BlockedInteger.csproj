@@ -3,7 +3,7 @@
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <!-- 네임스페이스가 BlockedInteger면 메시지 BlockedInteger와 이름이 겹쳐 쓰는 쪽에서 부르지 못한다. -->
-    <RootNamespace>RossHeo.Integers</RootNamespace>
+    <RootNamespace>Blocked.Integers</RootNamespace>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <WarningsAsErrors>Nullable</WarningsAsErrors>

@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 
-namespace RossHeo.Integers;
+namespace Blocked.Integers;
 
 using Block = BlockedInteger.Types.Block;
 
