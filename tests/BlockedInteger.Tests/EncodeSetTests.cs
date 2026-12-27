@@ -1,6 +1,6 @@
 using TUnit.Assertions.Enums;
 
-namespace SegmentedIntegers.Tests;
+namespace RossHeo.Integers.Tests;
 
 public class EncodeSetTests
 {

@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace SegmentedIntegers;
+namespace RossHeo.Integers;
 
 using Block = BlockedInteger.Types.Block;
 

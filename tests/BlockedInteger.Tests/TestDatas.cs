@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace SegmentedIntegers.Tests;
+namespace RossHeo.Integers.Tests;
 
 internal static class TestDatas
 {

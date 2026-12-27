@@ -1,4 +1,4 @@
-namespace SegmentedIntegers.Tests;
+namespace RossHeo.Integers.Tests;
 
 public class IntegerSamplesTests
 {

@@ -1,12 +1,13 @@
 using Google.Protobuf;
 
-namespace SegmentedIntegers;
+namespace RossHeo.Integers;
 
 /// <summary>
 /// 정수 목록을 어떻게 실을지 <b>자리마다 한 번</b> 정할 때 쓴다: 그 자리에 실제로 실릴 만한 목록을 여러 벌 뽑아 넣고, 가장 짧은 것을 코드에 적는다.
 /// 보낼 때마다 부르지 않는다 — 어느 쪽이 짧은지는 숫자의 모양에 달렸고, 한 자리의 모양은 좀처럼 바뀌지 않는다.
 /// 고른 것은 시험으로 남겨, 데이터의 모양이 바뀌면 드러나게 한다.
 /// </summary>
+/// <param name="Lists">잰 목록의 수</param>
 /// <param name="Plain"><c>repeated int32/int64</c>로 실은 값의 바이트 합</param>
 /// <param name="InOrder"><see cref="BlockedIntegers.Encode(IEnumerable{long})"/>의 바이트 합</param>
 /// <param name="Set"><see cref="BlockedIntegers.EncodeSet"/>의 바이트 합. 순서나 중복을 잃으면 쓸 수 없으므로 <c>null</c></param>

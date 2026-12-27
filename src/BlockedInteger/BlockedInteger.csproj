@@ -2,9 +2,31 @@
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
+    <!-- 네임스페이스가 BlockedInteger면 메시지 BlockedInteger와 이름이 겹쳐 쓰는 쪽에서 부르지 못한다. -->
+    <RootNamespace>RossHeo.Integers</RootNamespace>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <WarningsAsErrors>Nullable</WarningsAsErrors>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <PackageId>BlockedInteger</PackageId>
+    <Version>1.0.0</Version>
+    <Authors>Ross Heo</Authors>
+    <Copyright>Copyright (c) 2024, Ross Heo</Copyright>
+    <Description>long 목록을 Protobuf로 짧게 묶습니다. 번호 목록을 저장하거나 네트워크로 보낼 때 씁니다. / Compact Protobuf encoding for lists and sets of 64-bit integers, with safe bounded decoding.</Description>
+    <PackageTags>protobuf;integer;compression;delta;bitmap;encoding;varint</PackageTags>
+    <PackageProjectUrl>https://github.com/rossheo/BlockedInteger</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/rossheo/BlockedInteger.git</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageLicenseExpression>BSD-3-Clause</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
+    <EnablePackageValidation>true</EnablePackageValidation>
   </PropertyGroup>
 
   <ItemGroup>
@@ -14,6 +36,13 @@
 
   <ItemGroup>
     <Protobuf Include="Proto\*.proto" ProtoRoot="Proto" GrpcServices="None" />
+  </ItemGroup>
+
+  <!-- 쓰는 쪽이 자기 메시지에서 import "BlockedInteger.proto"를 할 수 있게 함께 담는다. -->
+  <ItemGroup>
+    <None Include="Proto\*.proto" Pack="true" PackagePath="proto" />
+    <None Include="buildTransitive\BlockedInteger.targets" Pack="true" PackagePath="build;buildTransitive" />
+    <None Include="..\..\README.md;..\..\LICENSE" Pack="true" PackagePath="\" Visible="false" />
   </ItemGroup>
 
 </Project>

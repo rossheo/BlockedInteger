@@ -1,7 +1,7 @@
 using System.Buffers;
 using System.Diagnostics;
 
-namespace SegmentedIntegers;
+namespace RossHeo.Integers;
 
 using Block = BlockedInteger.Types.Block;
 

@@ -1,9 +1,13 @@
-# SegmentedInteger
+# BlockedInteger
 
 `long` 목록을 Protobuf로 짧게 묶는 .NET 라이브러리입니다. 번호 목록을 저장하거나 네트워크로 보낼 때 씁니다.
 
+```powershell
+dotnet add package BlockedInteger
+```
+
 ```csharp
-using SegmentedIntegers;
+using RossHeo.Integers;
 
 BlockedInteger packed = BlockedIntegers.EncodeSet([1001, 1002, 1003, 1007]);   // 순서에 뜻이 없는 번호
 if (BlockedIntegers.TryDecode(received, maxValues: 5000, out IReadOnlyList<long> ids)) { /* … */ }
@@ -111,28 +115,33 @@ BlockedIntegers.Encode([9000, 9001, 9002, -10001, -10006, -10009, 100, 100, 100]
 
 ## 형식
 
-- 메시지는 [BlockedInteger.proto](src/SegmentedIntegers/Proto/BlockedInteger.proto)에 있습니다.
+- 메시지는 [BlockedInteger.proto](https://github.com/rossheo/BlockedInteger/blob/main/src/BlockedInteger/Proto/BlockedInteger.proto)에 있습니다.
 - **같은 목록은 늘 같은 바이트가 됩니다.** 블록을 고르는 법을 바꾸면 바이트가 달라지지만, 예전에 묶은 것은 그대로 풀립니다.
-- 다른 언어로 푸는 코드를 만들 때는 [blocked_integer_vectors.json](tests/SegmentedIntegers.Tests/TestDatas/blocked_integer_vectors.json)으로 확인할 수 있습니다. 여덟 가지 블록이 모두 들어 있습니다.
+- 다른 언어로 푸는 코드를 만들 때는 [blocked_integer_vectors.json](https://github.com/rossheo/BlockedInteger/blob/main/tests/BlockedInteger.Tests/TestDatas/blocked_integer_vectors.json)으로 확인할 수 있습니다. 여덟 가지 블록이 모두 들어 있습니다.
 
-## 내 프로젝트에서 쓰기
+## 내 메시지 안에 넣기
 
-`src/SegmentedIntegers`를 폴더째 가져가 프로젝트로 참조합니다. **[LICENSE](LICENSE)도 함께 가져가고**, 배포하는 프로그램의 오픈소스 고지에 넣어 주세요. 내 메시지 안에 넣을 때는 다음과 같이 합니다.
+패키지에 `BlockedInteger.proto`가 들어 있습니다. `Grpc.Tools`로 메시지를 만드는 프로젝트에서는 경로를 적지 않아도 바로 `import` 됩니다.
 
 ```xml
-<ProjectReference Include="..\SegmentedIntegers\SegmentedIntegers.csproj" />
-<Protobuf Include="Proto\Quest.proto" ProtoRoot="Proto" AdditionalImportDirs="..\SegmentedIntegers\Proto" GrpcServices="None" />
+<PackageReference Include="BlockedInteger" Version="1.0.0" />
+<PackageReference Include="Grpc.Tools" Version="2.84.0" PrivateAssets="All" />
+<Protobuf Include="Proto\Quest.proto" ProtoRoot="Proto" GrpcServices="None" />
 ```
 
 ```proto
 import "BlockedInteger.proto";
-message QuestLog { segmentedintegers.BlockedInteger done = 1; }
+message QuestLog { blockedinteger.BlockedInteger done = 1; }
+```
+
+```csharp
+var log = new QuestLog { Done = BlockedIntegers.EncodeSet(ids) };
 ```
 
 ## 구성
 
 ```
-src/SegmentedIntegers/
+src/BlockedInteger/
   BlockedIntegers.cs              공개 API · 상수
   BlockedIntegers.Accumulator.cs  Encode가 블록을 고르는 법
   BlockedIntegers.Sets.cs         EncodeSet이 블록을 고르는 법
@@ -142,7 +151,8 @@ src/SegmentedIntegers/
   BlockedIntegers.Statistics.cs   통계
   IntegerSamples.cs               방식 고르기
   Proto/                          메시지 정의
-tests/SegmentedIntegers.Tests/    시험
+  buildTransitive/                쓰는 쪽에서 메시지 정의를 찾게 하는 것
+tests/BlockedInteger.Tests/       시험
 ```
 
 ## 빌드와 시험
@@ -156,9 +166,21 @@ dotnet test
 시험 하나의 묶음만 돌릴 때:
 
 ```powershell
-dotnet run --project tests/SegmentedIntegers.Tests -- --treenode-filter "/*/*/EncodeSetTests/*"
+dotnet run --project tests/BlockedInteger.Tests -- --treenode-filter "/*/*/EncodeSetTests/*"
 ```
+
+## 새 판 내기
+
+1. `src/BlockedInteger/BlockedInteger.csproj`의 `Version`을 올리고 커밋합니다.
+2. 같은 번호의 태그를 올리면 GitHub가 시험을 거쳐 nuget.org에 냅니다. **한 번 낸 판은 지우거나 다시 낼 수 없습니다.**
+
+```powershell
+git tag v1.0.1
+git push origin v1.0.1
+```
+
+블록을 고르는 법이 바뀌어 바이트가 달라지면 가운데 번호를, 예전 것을 풀 수 없게 되면 맨 앞 번호를 올립니다.
 
 ## 라이선스
 
-[BSD 3-Clause](LICENSE)
+[BSD 3-Clause](https://github.com/rossheo/BlockedInteger/blob/main/LICENSE)

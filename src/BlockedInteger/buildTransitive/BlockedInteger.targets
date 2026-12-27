@@ -1,0 +1,14 @@
+<Project>
+
+  <!-- Grpc.Tools로 만드는 .proto가 import "BlockedInteger.proto"를 찾게 한다. Grpc.Tools가 없는 프로젝트에는 아무 일도 하지 않는다. -->
+  <PropertyGroup>
+    <BlockedInteger_ProtoPath>$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', 'proto'))</BlockedInteger_ProtoPath>
+  </PropertyGroup>
+
+  <Target Name="BlockedInteger_AddProtoPath" BeforeTargets="_Protobuf_CoreCompile">
+    <PropertyGroup>
+      <Protobuf_StandardImportsPath>$(Protobuf_StandardImportsPath);$(BlockedInteger_ProtoPath)</Protobuf_StandardImportsPath>
+    </PropertyGroup>
+  </Target>
+
+</Project>
