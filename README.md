@@ -79,26 +79,41 @@ BlockedIntegers.CompressionStatistics stats = BlockedIntegers.GetCompressionStat
 - 메시지에 필드가 없으면(`null`) 빈 목록으로 처리합니다.
 - 형식과 개수만 검증합니다. 정렬 여부나 중복은 검증하지 않으므로 필요하면 직접 확인하세요.
 
-## 메시지에 포함하기
+## 내 메시지에 필드로 넣기
 
-패키지에 `BlockedInteger.proto`가 포함되어 있습니다. `Grpc.Tools`를 사용하는 프로젝트에서는 별도의 경로 설정 없이 `import`할 수 있습니다.
+C#에서 인코딩과 디코딩만 한다면 이 설정은 필요 없습니다. 직접 만든 `.proto` 메시지에 `BlockedInteger`를 필드로 넣을 때만 필요합니다.
 
-```xml
-<PackageReference Include="BlockedInteger" Version="1.*" />
-<PackageReference Include="Grpc.Tools" Version="2.84.0" PrivateAssets="All" />
-<Protobuf Include="Proto\Mailbox.proto" ProtoRoot="Proto" GrpcServices="None" />
-```
+**1. 메시지를 작성합니다.** 여기서는 읽은 메일의 ID를 저장하는 `Proto/Mailbox.proto`를 예로 듭니다. `BlockedInteger.proto`는 패키지에 포함되어 있어 경로 설정 없이 `import`할 수 있습니다.
 
 ```proto
+syntax = "proto3";
+
+option csharp_namespace = "MyApp";
+
 import "BlockedInteger.proto";
 
 message Mailbox {
-  blocked.integers.BlockedInteger read_ids = 1;  // 읽은 메일의 ID
+  blocked.integers.BlockedInteger read_ids = 1;
 }
 ```
 
+**2. 작성한 파일을 프로젝트 파일(.csproj)에 등록합니다.** `Grpc.Tools`가 빌드할 때 이 파일로 C# 클래스를 생성합니다.
+
+```xml
+<ItemGroup>
+  <PackageReference Include="BlockedInteger" Version="1.*" />
+  <PackageReference Include="Grpc.Tools" Version="2.84.0" PrivateAssets="All" />
+</ItemGroup>
+
+<ItemGroup>
+  <Protobuf Include="Proto\Mailbox.proto" ProtoRoot="Proto" GrpcServices="None" />
+</ItemGroup>
+```
+
+**3. 생성된 클래스를 사용합니다.**
+
 ```csharp
-var mailbox = new Mailbox { ReadIds = BlockedIntegers.EncodeSet(ids) };
+var mailbox = new MyApp.Mailbox { ReadIds = BlockedIntegers.EncodeSet(ids) };
 ```
 
 ## 동작 방식
