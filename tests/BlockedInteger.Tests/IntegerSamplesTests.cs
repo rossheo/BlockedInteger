@@ -21,9 +21,9 @@ public class IntegerSamplesTests
     [Test]
     public async Task ASetIsNotOffered_WhenItWouldLoseTheOrder()
     {
-        await Assert.That(IntegerSamples.Measure([[1, 2, 3], [3, 1, 2]], orderMatters: true).Set).IsNull();
-        await Assert.That(IntegerSamples.Measure([[1, 1, 2]], orderMatters: true).Set).IsNull();
-        await Assert.That(IntegerSamples.Measure([[1, 2, 3], []], orderMatters: true).Set).IsNotNull();
+        await Assert.That(IntegerSamples.Measure([[1, 2, 3], [3, 1, 2]], orderMatters: true).EncodeSetBytes).IsNull();
+        await Assert.That(IntegerSamples.Measure([[1, 1, 2]], orderMatters: true).EncodeSetBytes).IsNull();
+        await Assert.That(IntegerSamples.Measure([[1, 2, 3], []], orderMatters: true).EncodeSetBytes).IsNotNull();
         await Assert.That(() => IntegerSamples.Measure([], orderMatters: false)).Throws<ArgumentException>();
     }
 }

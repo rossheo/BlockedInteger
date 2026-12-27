@@ -713,7 +713,7 @@ public class BlockedIntegersTests
         await AssertRoundTrip(input);
     }
 
-    // ─── 혼합 블록 타입 (Multiple Block Types) ───
+    // ─── 혼합 블록 타입 ───
 
 
     [Test]
@@ -1306,10 +1306,10 @@ public class BlockedIntegersTests
     }
 
 
-    // ─── ValidateIntegrity ───
+    // ─── TryValidate ───
 
     [Test]
-    public async Task ValidateIntegrity_ValidProto_ReturnsTrue()
+    public async Task TryValidate_ValidProto_ReturnsTrue()
     {
         // 유효한 프로토 → validation 성공
         var proto = BlockedIntegers.Encode([1, 2, 3, 4, 5]);
@@ -1319,7 +1319,7 @@ public class BlockedIntegersTests
     }
 
     [Test]
-    public async Task ValidateIntegrity_EmptyProto_ReturnsTrue()
+    public async Task TryValidate_EmptyProto_ReturnsTrue()
     {
         // 빈 프로토 → 유효
         BlockedInteger proto = new();
@@ -1329,7 +1329,7 @@ public class BlockedIntegersTests
     }
 
     [Test]
-    public async Task ValidateIntegrity_NullProto_ThrowsArgumentNullException()
+    public async Task TryValidate_NullProto_ThrowsArgumentNullException()
     {
         // null proto → ArgumentNullException 발생
         await Assert.That(() =>
@@ -1339,7 +1339,7 @@ public class BlockedIntegersTests
     }
 
     [Test]
-    public async Task ValidateIntegrity_InvalidConstantBlock_Count0()
+    public async Task TryValidate_InvalidConstantBlock_Count0()
     {
         // ConstantBlock with Count=0 (invalid)
         BlockedInteger proto = new()
@@ -1364,7 +1364,7 @@ public class BlockedIntegersTests
     }
 
     [Test]
-    public async Task ValidateIntegrity_InvalidConstantBlock_CountTooLarge()
+    public async Task TryValidate_InvalidConstantBlock_CountTooLarge()
     {
         // ConstantBlock with Count > MaxBlockValues
         BlockedInteger proto = new()
@@ -1389,7 +1389,7 @@ public class BlockedIntegersTests
     }
 
     [Test]
-    public async Task ValidateIntegrity_AscendingBitmapBlock_BelowEncoderMinCount_Valid()
+    public async Task TryValidate_AscendingBitmapBlock_BelowEncoderMinCount_Valid()
     {
         // count < 8은 encoder의 블록 선택 휴리스틱일 뿐 디코딩 가능하므로 valid
         // (외부 도구가 만든 proto 수용 정책)
@@ -1417,7 +1417,7 @@ public class BlockedIntegersTests
     }
 
     [Test]
-    public async Task ValidateIntegrity_InvalidAscendingBitmapBlock_RangeTooLarge()
+    public async Task TryValidate_InvalidAscendingBitmapBlock_RangeTooLarge()
     {
         // AscendingBitmapBlock with range > 63 (invalid)
         // 최소 10개 값을 충족하면서 범위를 64로 설정
@@ -1449,7 +1449,7 @@ public class BlockedIntegersTests
     }
 
     [Test]
-    public async Task ValidateIntegrity_InvalidAscendingBitmapBlock_FirstOverflow()
+    public async Task TryValidate_InvalidAscendingBitmapBlock_FirstOverflow()
     {
         // First + 범위가 long.MaxValue를 넘으면 디코딩 값이 wrap되므로 invalid
         BlockedInteger proto = new()
@@ -1475,7 +1475,7 @@ public class BlockedIntegersTests
     }
 
     [Test]
-    public async Task ValidateIntegrity_InvalidDescendingBitmapBlock_FirstUnderflow()
+    public async Task TryValidate_InvalidDescendingBitmapBlock_FirstUnderflow()
     {
         // First - 범위가 long.MinValue 아래로 내려가면 디코딩 값이 wrap되므로 invalid
         BlockedInteger proto = new()
@@ -1501,7 +1501,7 @@ public class BlockedIntegersTests
     }
 
     [Test]
-    public async Task ValidateIntegrity_AscendingBitmapBlock_FirstAtBoundary_Valid()
+    public async Task TryValidate_AscendingBitmapBlock_FirstAtBoundary_Valid()
     {
         // First + 최대 오프셋이 정확히 long.MaxValue면 wrap 없음 → valid
         BlockedInteger proto = new()
@@ -1529,7 +1529,7 @@ public class BlockedIntegersTests
     }
 
     [Test]
-    public async Task ValidateIntegrity_InvalidAscendingBlock_DiffsTooMany()
+    public async Task TryValidate_InvalidAscendingBlock_DiffsTooMany()
     {
         // AscendingBlock with too many diffs
         BlockedInteger proto = new()
@@ -1556,7 +1556,7 @@ public class BlockedIntegersTests
     }
 
     [Test]
-    public async Task ValidateIntegrity_InvalidDeltaBlock_EmptyDeltas()
+    public async Task TryValidate_InvalidDeltaBlock_EmptyDeltas()
     {
         // DeltaBlock with no deltas
         BlockedInteger proto = new()
@@ -1580,7 +1580,7 @@ public class BlockedIntegersTests
     }
 
     [Test]
-    public async Task ValidateIntegrity_DeltaOfDeltaBlock_Valid()
+    public async Task TryValidate_DeltaOfDeltaBlock_Valid()
     {
         // 유효한 DeltaOfDeltaBlock
         long[] input = [1000, 1010, 999, 1009, 998, 1008, 997];
@@ -1593,7 +1593,7 @@ public class BlockedIntegersTests
     }
 
     [Test]
-    public async Task ValidateIntegrity_DeltaOfDeltaBlock_EmptyDeltaOfDeltas_Valid()
+    public async Task TryValidate_DeltaOfDeltaBlock_EmptyDeltaOfDeltas_Valid()
     {
         // DeltaOfDeltas가 비어 있어도 first + firstDelta 두 값으로 디코딩 가능하므로 valid
         // (외부 도구가 만든 proto 수용 정책; encoder는 count ≥ 3에서만 emit)
@@ -1623,7 +1623,7 @@ public class BlockedIntegersTests
     }
 
     [Test]
-    public async Task ValidateIntegrity_InvalidDeltaOfDeltaBlock_DodTooLarge()
+    public async Task TryValidate_InvalidDeltaOfDeltaBlock_DodTooLarge()
     {
         // DeltaOfDeltaBlock with |dod| > 8191 (invalid)
         BlockedInteger proto = new()
@@ -1650,7 +1650,7 @@ public class BlockedIntegersTests
     }
 
     [Test]
-    public async Task ValidateIntegrity_InvalidDeltaOfDeltaBlock_DodInt64MinValue()
+    public async Task TryValidate_InvalidDeltaOfDeltaBlock_DodInt64MinValue()
     {
         // |long.MinValue|는 Int64로 표현 불가 — 부호 반전이 wrap해도 검증에서 걸러져야 한다
         BlockedInteger proto = new()
@@ -1677,7 +1677,7 @@ public class BlockedIntegersTests
     }
 
     [Test]
-    public async Task ValidateIntegrity_InvalidDeltaBlock_RangeTooLarge()
+    public async Task TryValidate_InvalidDeltaBlock_RangeTooLarge()
     {
         // DeltaBlock with range > 8191
         BlockedInteger proto = new()
@@ -1702,7 +1702,7 @@ public class BlockedIntegersTests
     }
 
     [Test]
-    public async Task ValidateIntegrity_MultipleErrors()
+    public async Task TryValidate_MultipleErrors()
     {
         // Multiple invalid blocks
         BlockedInteger proto = new()
@@ -1734,7 +1734,7 @@ public class BlockedIntegersTests
     }
 
     [Test]
-    public async Task ValidateIntegrity_UnsetBlockType()
+    public async Task TryValidate_UnsetBlockType()
     {
         // 블록 타입이 설정되지 않은 상태
         BlockedInteger proto = new()
@@ -2182,7 +2182,7 @@ public class BlockedIntegersTests
     }
 
     [Test]
-    public async Task ValidateIntegrity_DescendingBitmapBlock_Valid()
+    public async Task TryValidate_DescendingBitmapBlock_Valid()
     {
         // DescendingBitmapBlock 유효성 검증
         long[] input = [60, 55, 45, 35, 20, 12, 8, 5, 3, 1];
@@ -2195,7 +2195,7 @@ public class BlockedIntegersTests
     }
 
     [Test]
-    public async Task ValidateIntegrity_AscendingBlock_Valid()
+    public async Task TryValidate_AscendingBlock_Valid()
     {
         // AscendingBlock (Bitmap이 아닌 일반) 유효성 검증
         long[] input = [0, 1, 3, 6, 10, 15, 21, 28, 36, 45];
@@ -2333,7 +2333,7 @@ public class BlockedIntegersTests
 
     // ─── Decode ↔ DecodePage ↔ DecodePages 정합성 ───
     // 각 블록 타입에 대해 Decode(proto) == concat(DecodePage 페이지 sweep) == concat(DecodePages)임을 검증.
-    // 구현이 독립적으로 존재하므로 미래 수정 시 불일치를 조기 탐지하기 위한 테스트.
+    // 구현이 따로 있으므로 한쪽만 고치면 드러나게 한다.
 
     private static async Task AssertPageSweepMatchesDecode(long[] input)
     {
@@ -2425,6 +2425,18 @@ public class BlockedIntegersTests
         await AssertPageSweepMatchesDecode(input);
     }
 
+    // ─── 아주 큰 페이지 ───
+
+    [Test]
+    public async Task HugePageSize_DoesNotReserveMemory()
+    {
+        // pageSize만큼 미리 잡으면 16GB를 잡으려다 실패한다.
+        var proto = BlockedIntegers.Encode([3L, 1, 2]);
+
+        await Assert.That(BlockedIntegers.DecodePage(proto, 0, int.MaxValue)).IsEquivalentTo([3L, 1, 2], CollectionOrdering.Matching);
+        await Assert.That(BlockedIntegers.DecodePages(proto, int.MaxValue).Single()).IsEquivalentTo([3L, 1, 2], CollectionOrdering.Matching);
+    }
+
     // ─── DecodePages ───
 
     [Test]
@@ -2471,7 +2483,7 @@ public class BlockedIntegersTests
         }).Throws<ArgumentNullException>();
     }
 
-    // ─── 페이지 경계 (E2) ───
+    // ─── 페이지 경계 ───
 
     [Test]
     public async Task DecodePage_PageSizeLargerThanData_ReturnsAllValues()
@@ -2519,7 +2531,7 @@ public class BlockedIntegersTests
         await Assert.That(result).IsEquivalentTo(new List<long> { 7, 13 }, CollectionOrdering.Matching);
     }
 
-    // ─── 전체 값 개수 오버플로 경계 (E1) ───
+    // ─── 전체 값 개수 오버플로 경계 ───
     // Constant 카운트는 메타데이터이므로 GetBlockValueCount가 값을 materialize하지 않는다.
     // 따라서 실제 메모리를 거의 쓰지 않고 int.MaxValue 초과 합계를 구성할 수 있다.
 
@@ -2593,18 +2605,18 @@ public class BlockedIntegersTests
         // 상한 오버로드는 이를 거부해야 한다.
         var bomb = BuildConstantProto(1_000, 8_192);
 
-        // 블록별 상한(8192)만 검사하는 기존 오버로드는 통과한다 - 이 사실이 곧
+        // 블록별 상한(8192)만 검사하는 상한 없는 오버로드는 통과한다 - 이 사실이 곧
         // 상한 오버로드가 필요한 이유다.
         await Assert.That(BlockedIntegers.TryValidate(bomb, out _)).IsTrue();
 
-        bool capped = BlockedIntegers.TryValidate(bomb, maxTotalValues: 100_000, out var cappedErrors);
+        bool capped = BlockedIntegers.TryValidate(bomb, maxValues: 100_000, out var cappedErrors);
         await Assert.That(capped).IsFalse();
         await Assert.That(cappedErrors.Any(e => e.Contains("허용 상한"))).IsTrue();
 
         // 정직한 인코딩 결과는 자신의 실제 개수 이상의 상한을 항상 통과한다.
         var honest = BlockedIntegers.Encode(Enumerable.Range(0, 500).Select(static i => (long)i).ToArray().AsSpan());
 
-        await Assert.That(BlockedIntegers.TryValidate(honest, maxTotalValues: 500, out _)).IsTrue();
-        await Assert.That(BlockedIntegers.TryValidate(honest, maxTotalValues: 499, out _)).IsFalse();
+        await Assert.That(BlockedIntegers.TryValidate(honest, maxValues: 500, out _)).IsTrue();
+        await Assert.That(BlockedIntegers.TryValidate(honest, maxValues: 499, out _)).IsFalse();
     }
 }

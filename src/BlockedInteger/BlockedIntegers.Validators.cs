@@ -92,12 +92,6 @@ public static partial class BlockedIntegers
         private static void ValidateConstantBlock(Block.Types.ConstantBlock block,
             int blockIndex, List<string> errors)
         {
-            if (block is null)
-            {
-                errors.Add($"Block[{blockIndex}] (Constant): null");
-                return;
-            }
-
             // validator는 encoder가 생성하는 것보다 넓은 집합을 수용한다.
             // encoder는 Constant를 RepeatableBlockMinCount(3) 이상에서만 emit하지만,
             // Count 1~2짜리 블록도 디코딩 가능하므로 외부 도구가 만든 proto를 받아들이기 위해 허용한다.
@@ -116,12 +110,6 @@ public static partial class BlockedIntegers
         private static void ValidateArithmeticBlock(Block.Types.ArithmeticBlock block,
             int blockIndex, List<string> errors)
         {
-            if (block is null)
-            {
-                errors.Add($"Block[{blockIndex}] (Arithmetic): null");
-                return;
-            }
-
             // validator는 encoder가 생성하는 것보다 넓은 집합을 수용한다.
             // encoder는 Arithmetic을 RepeatableBlockMinCount(3) 이상에서만 emit하지만,
             // Count 1~2짜리 블록도 디코딩 가능하므로 외부 도구가 만든 proto를 받아들이기 위해 허용한다.
@@ -141,7 +129,6 @@ public static partial class BlockedIntegers
         private static void ValidateAscendingBitmapBlock(Block.Types.AscendingBitmapBlock block,
             int blockIndex, List<string> errors)
         {
-            if (block is null) { errors.Add($"Block[{blockIndex}] (AscendingBitmap): null"); return; }
             ValidateBitmapBlockCore(block.Bits, block.First, ascending: true,
                 blockIndex, "AscendingBitmap", errors);
         }
@@ -149,14 +136,12 @@ public static partial class BlockedIntegers
         private static void ValidateAscendingBlock(Block.Types.AscendingBlock block,
             int blockIndex, List<string> errors)
         {
-            if (block is null) { errors.Add($"Block[{blockIndex}] (Ascending): null"); return; }
             ValidateMonotonicBlockCore(block.Diffs.Count, blockIndex, "Ascending", errors);
         }
 
         private static void ValidateDescendingBitmapBlock(Block.Types.DescendingBitmapBlock block,
             int blockIndex, List<string> errors)
         {
-            if (block is null) { errors.Add($"Block[{blockIndex}] (DescendingBitmap): null"); return; }
             ValidateBitmapBlockCore(block.Bits, block.First, ascending: false,
                 blockIndex, "DescendingBitmap", errors);
         }
@@ -164,19 +149,12 @@ public static partial class BlockedIntegers
         private static void ValidateDescendingBlock(Block.Types.DescendingBlock block,
             int blockIndex, List<string> errors)
         {
-            if (block is null) { errors.Add($"Block[{blockIndex}] (Descending): null"); return; }
             ValidateMonotonicBlockCore(block.Diffs.Count, blockIndex, "Descending", errors);
         }
 
         private static void ValidateDeltaOfDeltaBlock(Block.Types.DeltaOfDeltaBlock block,
             int blockIndex, List<string> errors)
         {
-            if (block is null)
-            {
-                errors.Add($"Block[{blockIndex}] (DeltaOfDelta): null");
-                return;
-            }
-
             // DeltaOfDeltas가 비어 있으면 first + firstDelta 두 값(count 2)을 표현한다.
             // encoder는 count ≥ 3에서만 emit하지만 count 2도 디코딩 가능하므로
             // 외부 도구가 만든 proto를 받아들이기 위해 허용한다.
@@ -207,12 +185,6 @@ public static partial class BlockedIntegers
 
         private static void ValidateDeltaBlock(Block.Types.DeltaBlock block, int blockIndex, List<string> errors)
         {
-            if (block is null)
-            {
-                errors.Add($"Block[{blockIndex}] (Delta): null");
-                return;
-            }
-
             if (block.Deltas.Count < 1)
             {
                 errors.Add($"Block[{blockIndex}] (Delta): Deltas는 1개 이상이어야 함" +
@@ -239,7 +211,7 @@ public static partial class BlockedIntegers
             if (unchecked((ulong)(max - min)) > (ulong)DeltaBlockMax)
             {
                 errors.Add($"Block[{blockIndex}] (Delta): 범위는 {DeltaBlockMax} 이하여야 함" +
-                    $" (현재: {max - min})");
+                    $" (현재: {unchecked((ulong)(max - min))})");
             }
         }
     }

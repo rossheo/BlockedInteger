@@ -19,13 +19,13 @@ if (BlockedIntegers.TryDecode(received, maxValues: 5000, out IReadOnlyList<long>
 |---|---|
 | 순서와 중복에 뜻이 없는 번호(끝낸 일, 켜진 스위치) | `BlockedIntegers.EncodeSet` |
 | 순서나 중복을 지켜야 하는 목록, 다른 목록과 짝을 이루는 목록 | `BlockedIntegers.Encode` |
-| 보통 열 개가 안 되는 목록 | 묶지 않은 `repeated int64`(블록마다 6바이트 넘게 든다) |
+| 보통 열 개가 안 되는 목록 | 묶지 않고 `repeated int64`. 묶으면 블록마다 6바이트 넘게 덧붙는다 |
 
 어느 쪽이 짧은지는 숫자의 모양에 달렸습니다. 실제로 실릴 만한 목록을 여러 벌 뽑아 재고, 가장 짧은 것 하나를 그 자리에 정해 씁니다. 보낼 때마다 여러 방식으로 묶어 볼 필요는 없습니다.
 
 ```csharp
 Console.WriteLine(IntegerSamples.Measure(lists, orderMatters: false));
-// EncodeSet — 목록 30 · 그냥 18008 · Encode 9334 · EncodeSet 3992
+// EncodeSet — 목록 30개 · 묶지 않음 18008 · Encode 9334 · EncodeSet 3992 (바이트)
 ```
 
 목록 2,000개씩을 재어 본 평균 바이트입니다.
@@ -59,11 +59,11 @@ long pages = BlockedIntegers.GetPageCount(packed, pageSize: 1000);
 foreach (var part in BlockedIntegers.DecodePages(packed, pageSize: 1000)) { }   // 처음부터 끝까지 볼 때는 이쪽이 빠르다
 
 // 살펴보기
-bool valid = BlockedIntegers.TryValidate(packed, maxTotalValues: 5000, out List<string> errors);   // 틀린 까닭을 모두 모은다
+bool valid = BlockedIntegers.TryValidate(packed, maxValues: 5000, out List<string> errors);   // 틀린 까닭을 모두 모은다
 BlockedIntegers.CompressionStatistics stats = BlockedIntegers.GetCompressionStatistics(packed);
 ```
 
-**네트워크에서 받은 것은 `TryDecode`로 풉니다.** 약 10바이트짜리 블록 하나가 8,192개로 풀리므로, 작은 메시지가 수천만 개로 부풀 수 있습니다. `maxValues`에는 그 목록에서 기대하는 가장 긴 길이를 줍니다. `TryDecode`는 처음 틀린 곳에서 멈추고, 메시지에 필드가 없으면(`null`) 빈 목록으로 봅니다.
+**네트워크에서 받은 것은 `TryDecode`로 풉니다.** 약 10바이트짜리 블록 하나가 8,192개로 풀리므로, 작은 메시지가 수천만 개로 부풀 수 있습니다. `maxValues`에는 그 목록에서 기대하는 가장 긴 길이를 줍니다. `TryDecode`는 처음 틀린 곳에서 멈추고, 메시지에 필드가 없으면(`null`) 빈 목록으로 봅니다. 형식과 개수만 보므로, 오름차순이어야 하는 목록이면 받은 쪽에서 확인합니다.
 
 `Encode`가 묶는 예입니다.
 
@@ -72,46 +72,35 @@ BlockedIntegers.Encode([9000, 9001, 9002, -10001, -10006, -10009, 100, 100, 100]
 // Arithmetic(first 9000, step 1, count 3) · Descending(first -10001, diffs 5 3) · Constant(value 100, count 3)
 ```
 
-### 8가지 블록 타입 (우선순위 순)
+### 여덟 가지 블록
 
-| 우선순위 | 블록 타입 | 선택 조건 | Wire Format | 압축 효율 |
-|---|---|---|---|---|
-| 1 | **ConstantBlock** | 모든 값 동일, count ≥ 3 | (value, count) | 극대 |
-| 2 | **ArithmeticBlock** | 등차수열, count ≥ 3 | (first, step, count) | 극대 |
-| 3 | **AscendingBitmapBlock** | strictly ascending ∧ range ≤ 63 ∧ count ≥ 8 | first + uint64 bits | 높음 |
-| 4 | **AscendingBlock** | 단조증가 (비내림차순) | first + uint64 diffs[] | 중상 |
-| 5 | **DescendingBitmapBlock** | strictly descending ∧ range ≤ 63 ∧ count ≥ 8 | first + uint64 bits | 높음 |
-| 6 | **DescendingBlock** | 단조감소 (비오름차순) | first + uint64 diffs[] | 중상 |
-| 7 | **DeltaOfDeltaBlock** | max\|dod\| ≤ 63 ∧ count ≥ 3 | first + first_delta + sint64 dods[] | 중상 |
-| 8 | **DeltaBlock** | range ≤ 8,191 (기본값) | reference + sint64 deltas[] | 중하 |
+위에서부터 맞는 것을 씁니다.
 
-### 설계 원칙
+| 블록 | `Encode`가 고르는 때 | 담는 것 |
+|---|---|---|
+| Constant | 같은 값이 3개 이상 | 값, 개수 |
+| Arithmetic | 간격이 같은 값이 3개 이상 | 첫 값, 간격, 개수 |
+| AscendingBitmap | 겹치지 않고 커지는 값이 8개 이상, 폭 63까지 | 첫 값, 64비트 비트맵 |
+| Ascending | 작아지지 않는 값 | 첫 값, 앞의 값과의 차이들 |
+| DescendingBitmap | 겹치지 않고 작아지는 값이 8개 이상, 폭 63까지 | 첫 값, 64비트 비트맵 |
+| Descending | 커지지 않는 값 | 첫 값, 앞의 값과의 차이들 |
+| DeltaOfDelta | 오르내리지만 간격이 63까지만 바뀌는 값 | 첫 값, 첫 간격, 간격이 바뀐 양들 |
+| Delta | 그 밖에 폭 8,191까지 | 기준값, 기준값과의 차이들 |
 
-**Greedy 스트리밍 선택**: 
-- 입력이 동일하면 항상 동일한 출력 (Deterministic)
-- 값을 1개씩 수집하며 실시간 패턴 감지
-- 블록 조건 만족 시 즉시 확정 (백트래킹 없음)
-- 시간 효율성 우선, 최적 압축률 약간 포기 가능
+블록 하나에는 8,192개까지 담습니다.
 
-**주요 제약조건**:
-- **블록당 값 수**: 최대 8,192개 (proto spec 준수)
-- **ConstantBlock·ArithmeticBlock**: count ≥ 3 (인코더 선택 조건)
-- **BitmapBlock**: range ≤ 63 (포맷 스펙), count ≥ 8 (인코더 선택 조건), strictly ascending/descending 필수
-- **DeltaOfDeltaBlock**: max|dod| ≤ 63만 인코더 선택 (proto limit ≤ 8,191), count ≥ 3
-- **DeltaBlock**: range ≤ 8,191 (2-byte zigzag 저장)
+### 블록을 나누는 법
 
-> **검증 정책**: `TryValidate`는 "디코딩 가능 + proto 스펙 한계 내"를 기준으로 합니다.
-> 인코더 선택 휴리스틱(최소 count 등)은 강제하지 않으므로 외부 도구가 만든
-> count 1~2짜리 Constant/Arithmetic, DoD 0개(count 2) 블록 등도 유효합니다.
+`Encode`는 값을 하나씩 받으며 바로 정하고 되돌아가지 않습니다. 빠른 대신 가장 짧은 답이 아닐 때가 있습니다.
 
-**블록 분리**:
-- 단조성(ascending/descending)이 동시에 깨지고 range > 8,191 → 새 블록 시작
-- 블록 값 수가 8,192 초과 → 자동 분리
-- Constant/Arithmetic 접두부(≥5개)가 비단조 데이터 앞에 있으면 접두부를 먼저 분리하여 emit
-- 비단조 구간 누적 중 등차/동일값 run(≥5개)이 형성되면 그 앞부분(head)을 먼저 분리하여 emit (suffix 분리)
-  — run은 Constant/Arithmetic 블록 후보로 이어짐
+- 오르내리면서 폭이 8,191을 넘고 간격도 63보다 크게 바뀌면 새 블록을 시작합니다.
+- 같은 값이나 간격이 같은 값이 5개 이상 이어지면(계속 커지거나 작아지는 구간에서는 16개) 그 부분을 따로 떼어 Constant나 Arithmetic으로 담습니다.
 
-`EncodeSet`은 다릅니다. 목록 전체가 이미 있으므로 뒤에서부터 크기를 재어, 블록을 어디서 나눌지 거의 가장 짧게 고릅니다. 형식은 같아서 푸는 쪽은 차이를 모릅니다.
+`EncodeSet`은 목록 전체를 정렬해 두고 뒤에서부터 크기를 재어, 어디서 나눌지 거의 가장 짧게 고릅니다. 형식은 같아서 푸는 쪽은 차이를 모릅니다.
+
+### 받아들이는 범위
+
+`TryDecode`와 `TryValidate`는 형식의 상한만 봅니다. `Encode`가 만들지 않는 블록(값이 하나뿐인 Constant 등)도 형식에 맞으면 받아들이므로, 다른 언어로 묶은 것도 풀 수 있습니다. 상한은 [BlockedInteger.proto](https://github.com/rossheo/BlockedInteger/blob/main/src/BlockedInteger/Proto/BlockedInteger.proto)에 적혀 있습니다.
 
 ## 형식
 
@@ -163,7 +152,7 @@ tests/BlockedInteger.Tests/       시험
 dotnet test
 ```
 
-시험 하나의 묶음만 돌릴 때:
+시험 클래스 하나만 돌릴 때:
 
 ```powershell
 dotnet run --project tests/BlockedInteger.Tests -- --treenode-filter "/*/*/EncodeSetTests/*"

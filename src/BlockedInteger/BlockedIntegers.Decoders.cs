@@ -26,33 +26,28 @@ public static partial class BlockedIntegers
             switch (block.BlockOneofCase)
             {
                 case Block.BlockOneofOneofCase.Constant:
-                    return block.Constant?.Count ?? 0;
+                    return block.Constant.Count;
 
                 case Block.BlockOneofOneofCase.Arithmetic:
-                    return block.Arithmetic?.Count ?? 0;
+                    return block.Arithmetic.Count;
 
                 case Block.BlockOneofOneofCase.AscendingBitmap:
-                    if (block.AscendingBitmap == null) return 0;
                     return BitOperations.PopCount(block.AscendingBitmap.Bits) + 1;
 
                 case Block.BlockOneofOneofCase.Ascending:
-                    if (block.Ascending == null) return 0;
                     return block.Ascending.Diffs.Count + 1;
 
                 case Block.BlockOneofOneofCase.DescendingBitmap:
-                    if (block.DescendingBitmap == null) return 0;
                     return BitOperations.PopCount(block.DescendingBitmap.Bits) + 1;
 
                 case Block.BlockOneofOneofCase.Descending:
-                    if (block.Descending == null) return 0;
                     return block.Descending.Diffs.Count + 1;
 
                 case Block.BlockOneofOneofCase.DeltaOfDelta:
-                    if (block.DeltaOfDelta == null) return 0;
                     return block.DeltaOfDelta.DeltaOfDeltas.Count + 2;
 
                 case Block.BlockOneofOneofCase.Delta:
-                    return block.Delta?.Deltas.Count ?? 0;
+                    return block.Delta.Deltas.Count;
 
                 default:
                     return 0;

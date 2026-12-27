@@ -33,11 +33,11 @@ using Block = BlockedInteger.Types.Block;
 /// </summary>
 public static partial class BlockedIntegers
 {
-    private const long DeltaBlockMax = (long)Block.Types.DeltaBlock.Types.RangeLimit.Max; // 8191
-    private const long DeltaOfDeltaBlockMax = (long)Block.Types.DeltaOfDeltaBlock.Types.DeltaLimit.Max; // 8191
+    private const long DeltaBlockMax = 8191; // .proto에 적은 형식의 상한
+    private const long DeltaOfDeltaBlockMax = 8191; // .proto에 적은 형식의 상한
     // 선택 조건: max|dod| ≤ 63 (varint 1바이트 범위), 아니면 DeltaBlock 사용
     private const long DeltaOfDeltaSelectThreshold = 63;
-    // proto 스펙상 repeated 필드의 합리적 상한; Ascending/Descending diff 저장 capacity
+    // 블록 하나에 담는 값의 상한(.proto에 적은 형식의 상한)
     private const int MaxBlockValues = 8192;
     private const int RepeatableBlockMinCount = 3;
     private const int DeltaOfDeltaBlockMinCount = 3; // first + first_delta + 1개 dod 최소 (validator 최소 단위)
@@ -120,8 +120,12 @@ public static partial class BlockedIntegers
     /// <param name="maxValues">그 메시지에서 기대하는 가장 긴 길이(1 이상)</param>
     /// <param name="values">푼 값. 틀렸으면 빈 목록입니다.</param>
     /// <remarks>
-    /// 처음 틀린 곳에서 바로 멈춥니다. 까닭을 모두 모으는 <see cref="TryValidate(BlockedInteger, long, out List{string})"/>는
+    /// 형식과 개수만 봅니다. <see cref="EncodeSet"/>으로 묶기로 한 자리라도 상대가 뒤섞이거나 겹친 값을 보낼 수 있으니,
+    /// 오름차순이어야 하면 받은 쪽에서 확인하세요.
+    /// <para>
+    /// 처음 틀린 곳에서 바로 멈춥니다. 까닭을 모두 모으는 <see cref="TryValidate(BlockedInteger, int, out List{string})"/>는
     /// 틀린 블록을 가득 채운 메시지에 블록마다 글을 만들므로, 까닭이 필요한 때에만 부르세요.
+    /// </para>
     /// </remarks>
     /// <returns>유효하면 true</returns>
     /// <exception cref="ArgumentOutOfRangeException">maxValues가 1 미만인 경우</exception>
@@ -147,10 +151,8 @@ public static partial class BlockedIntegers
     /// 블록 구조를 long 시퀀스로 디코딩합니다. 순서와 중복을 보존합니다.
     /// </summary>
     /// <remarks>
-    /// 신뢰된 입력 전용. 각 블록의 내부 invariant(Deltas/DeltaOfDeltas 비어있지 않음 등)를
-    /// 검증하지 않습니다. 신뢰할 수 없는 외부 입력은 먼저
-    /// <see cref="TryValidate(BlockedInteger, long, out List{string})"/>로
-    /// (총 개수 상한과 함께) 검증하세요.
+    /// 믿을 수 있는 것에만 씁니다. 블록이 옳은지 검사하지 않습니다. 네트워크처럼 믿을 수 없는 곳에서
+    /// 받은 것은 <see cref="TryDecode"/>로 푸세요.
     /// </remarks>
     /// <returns>디코딩된 long 시퀀스</returns>
     /// <exception cref="ArgumentNullException">proto가 null인 경우</exception>
@@ -207,10 +209,8 @@ public static partial class BlockedIntegers
     /// <returns>해당 페이지의 디코딩된 값 목록 (범위를 벗어나면 빈 목록)</returns>
     /// <remarks>
     /// pageIndex 범위를 벗어난 경우 빈 결과를 반환합니다.
-    /// 신뢰된 입력 전용. 각 블록의 내부 invariant를 검증하지 않습니다.
-    /// 신뢰할 수 없는 외부 입력은 먼저
-    /// <see cref="TryValidate(BlockedInteger, long, out List{string})"/>로
-    /// (총 개수 상한과 함께) 검증하세요.
+    /// 믿을 수 있는 것에만 씁니다. 블록이 옳은지 검사하지 않습니다. 네트워크처럼 믿을 수 없는 곳에서
+    /// 받은 것은 먼저 <see cref="TryValidate(BlockedInteger, int, out List{string})"/>로 상한과 함께 검사하세요.
     /// </remarks>
     /// <exception cref="ArgumentNullException">proto가 null인 경우</exception>
     /// <exception cref="ArgumentOutOfRangeException">pageIndex &lt; 0 또는 pageSize &lt;= 0인 경우</exception>
@@ -233,10 +233,9 @@ public static partial class BlockedIntegers
         long startIndex = pageIndex * pageSize;
         long endIndex = startIndex + pageSize;
 
-        // capacity는 pageSize로 둔다. 전체 블록을 스캔해 정확한 크기를 구하면
-        // 아래 루프의 블록 단위 early-exit 이점을 잃어 페이지네이션이 매번 full scan이 된다.
-        // over-allocation은 호출자가 고른 pageSize로 bounded이므로 그대로 수용한다.
-        List<long> result = new(pageSize);
+        // 페이지가 아무리 커도 처음에는 블록 하나만큼만 잡고, 모자라면 늘어나게 둔다. 정확한 크기를 구하려고
+        // 전체 블록을 훑으면 아래에서 일찍 멈추는 이점이 사라진다.
+        List<long> result = new(Math.Min(pageSize, MaxBlockValues));
         // currentIndex/blockEndIndex는 전체 시퀀스 누적 위치이므로 int wrap을 막기 위해 long으로 누적한다.
         long currentIndex = 0;
 
@@ -273,10 +272,8 @@ public static partial class BlockedIntegers
     /// <remarks>
     /// <see cref="DecodePage"/>를 페이지 번호로 반복 호출하면 호출마다 블록 목록을 처음부터
     /// 스캔하지만, 이 메서드는 블록을 한 번만 순회하므로 전체 순차 소비에 효율적입니다.
-    /// 신뢰된 입력 전용. 각 블록의 내부 invariant를 검증하지 않습니다.
-    /// 신뢰할 수 없는 외부 입력은 먼저
-    /// <see cref="TryValidate(BlockedInteger, long, out List{string})"/>로
-    /// (총 개수 상한과 함께) 검증하세요.
+    /// 믿을 수 있는 것에만 씁니다. 블록이 옳은지 검사하지 않습니다. 네트워크처럼 믿을 수 없는 곳에서
+    /// 받은 것은 먼저 <see cref="TryValidate(BlockedInteger, int, out List{string})"/>로 상한과 함께 검사하세요.
     /// </remarks>
     /// <exception cref="ArgumentNullException">proto가 null인 경우</exception>
     /// <exception cref="ArgumentOutOfRangeException">pageSize &lt;= 0인 경우</exception>
@@ -294,7 +291,7 @@ public static partial class BlockedIntegers
     private static IEnumerable<IReadOnlyList<long>> DecodePagesCore(BlockedInteger proto,
         int pageSize)
     {
-        List<long> page = new(pageSize);
+        List<long> page = new(Math.Min(pageSize, MaxBlockValues));
 
         foreach (Block block in proto.Blocks)
         {
@@ -310,7 +307,7 @@ public static partial class BlockedIntegers
                 if (page.Count == pageSize)
                 {
                     yield return page;
-                    page = new(pageSize);
+                    page = new(Math.Min(pageSize, MaxBlockValues));
                 }
             }
         }
@@ -325,11 +322,11 @@ public static partial class BlockedIntegers
     /// 블록 구조의 무결성을 검증합니다.
     /// </summary>
     /// <remarks>
-    /// 이 오버로드의 전체 값 개수 상한은 <see cref="int.MaxValue"/>(List 물리
-    /// 한계)뿐입니다. 네트워크 등 신뢰할 수 없는 경로로 받은 proto에는 상한을
-    /// 명시하는 <see cref="TryValidate(BlockedInteger, long, out List{string})"/>를
-    /// 사용하세요 - 개별 블록 검증만으로는 블록 *개수*가 제한되지 않아 작은
-    /// 페이로드가 거대한 디코딩 할당으로 증폭될 수 있습니다.
+    /// 이 오버로드의 전체 값 개수 상한은 <see cref="int.MaxValue"/>(List가 담을 수 있는
+    /// 한계)뿐입니다. 네트워크 등 믿을 수 없는 곳에서 받은 것에는 상한을
+    /// 정하는 <see cref="TryValidate(BlockedInteger, int, out List{string})"/>를
+    /// 쓰세요. 블록마다 검사하는 것만으로는 블록의 <b>개수</b>가 묶이지 않아, 작은 메시지가
+    /// 수천만 개로 부풀 수 있습니다.
     /// </remarks>
     /// <param name="proto">검증할 프로토콜 버퍼</param>
     /// <param name="errors">발견된 에러 메시지 목록</param>
@@ -343,25 +340,20 @@ public static partial class BlockedIntegers
     /// 디코딩 값 개수에 호출자가 정한 상한을 함께 강제합니다.
     /// </summary>
     /// <remarks>
-    /// 신뢰할 수 없는(네트워크) 입력에는 반드시 이 오버로드를 쓰세요. 블록별
-    /// 검증은 블록당 값 개수(8,192)만 제한할 뿐 블록 *개수*는 제한하지 않으므로,
-    /// 블록당 ~10바이트의 wire 비용으로 블록당 8,192개 값이 만들어집니다 - 예를
-    /// 들어 64KB 프레임 하나가 상한 없는 검증을 통과한 채 수천만 개 값(수백 MB)
-    /// 디코딩을 유발할 수 있습니다. 프레임 변환(LZ4 등) 없이도 성립하는 프로토콜
-    /// 내장 압축이므로, 전송 계층의 프레임 크기 제한이 이 증폭을 막아주지 않습니다.
-    /// 상한은 애플리케이션이 그 메시지에서 실제로 기대하는 시퀀스 길이로
-    /// 정하세요(예: 인벤토리 id 목록이면 수천).
+    /// 믿을 수 없는 것에는 반드시 이 오버로드를 쓰세요. 약 10바이트짜리 블록 하나가 8,192개로 풀리므로,
+    /// 64KB짜리 메시지 하나가 상한 없는 검사를 지나 수천만 개(수백 MB)가 될 수 있습니다. 메시지 크기를
+    /// 제한해도 막지 못합니다. 상한은 그 목록에서 기대하는 가장 긴 길이로 정하세요.
     /// </remarks>
     /// <param name="proto">검증할 프로토콜 버퍼</param>
-    /// <param name="maxTotalValues">허용할 전체 디코딩 값 개수의 상한(1 이상)</param>
+    /// <param name="maxValues">허용할 전체 디코딩 값 개수의 상한(1 이상)</param>
     /// <param name="errors">발견된 에러 메시지 목록</param>
     /// <returns>유효하면 true, 그렇지 않으면 false</returns>
     /// <exception cref="ArgumentNullException">proto가 null인 경우</exception>
-    /// <exception cref="ArgumentOutOfRangeException">maxTotalValues가 1 미만인 경우</exception>
-    public static bool TryValidate(BlockedInteger proto, long maxTotalValues, out List<string> errors)
+    /// <exception cref="ArgumentOutOfRangeException">maxValues가 1 미만인 경우</exception>
+    public static bool TryValidate(BlockedInteger proto, int maxValues, out List<string> errors)
     {
         ArgumentNullException.ThrowIfNull(proto);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxTotalValues);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxValues);
         errors = [];
 
         for (int blockIndex = 0; blockIndex < proto.Blocks.Count; ++blockIndex)
@@ -374,10 +366,9 @@ public static partial class BlockedIntegers
         // List<long> 물리 한계(int.MaxValue)를 넘으면 Decode가 예외를 던지므로
         // 여기서 미리 보고한다. (개별 블록은 유효해도 합계가 초과할 수 있다)
         long totalCount = Decoders.GetTotalValueCount(proto);
-        long effectiveMax = Math.Min(maxTotalValues, int.MaxValue);
-        if (totalCount > effectiveMax)
+        if (totalCount > maxValues)
         {
-            errors.Add($"전체 값 개수({totalCount})가 허용 상한({effectiveMax})을 초과");
+            errors.Add($"전체 값 개수({totalCount})가 허용 상한({maxValues})을 초과");
         }
 
         return errors.Count == 0;
@@ -393,20 +384,14 @@ public static partial class BlockedIntegers
     {
         ArgumentNullException.ThrowIfNull(proto);
 
-        CompressionStatistics statistics = new()
+        long totalValues = Decoders.GetTotalValueCount(proto);
+        return new()
         {
-            OriginalSize = 0,
+            TotalValues = totalValues,
+            OriginalSize = totalValues * sizeof(long),
             CompressedSize = proto.CalculateSize(),
             BlockCount = proto.Blocks.Count,
-            TotalValues = 0
+            BlockTypeDistribution = proto.Blocks.CountBy(static b => b.BlockOneofCase.ToString()).ToDictionary(),
         };
-
-        foreach (Block block in proto.Blocks)
-        {
-            StatisticsHelper.AddBlockStatistics(block, statistics);
-        }
-
-        statistics.OriginalSize = statistics.TotalValues * sizeof(long);
-        return statistics;
     }
 }
